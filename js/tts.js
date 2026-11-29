@@ -5,22 +5,17 @@ import { $, $$, esc, fetchWithTimeout, toast } from './utils.js';
 const RATES = [0.85, 0.95, 1.0, 1.15, 1.3];
 const synth = typeof window !== 'undefined' ? window.speechSynthesis : null;
 
-const GEMINI_TTS_MODELS = [
-  'gemini-3.1-flash-tts-preview',
-  'gemini-2.5-flash-preview-tts',
-  'gemini-3.8-flash-tts',
-  'gemini-3.8-flash-lite-tts',
-];
+const GEMINI_TTS_MODELS = ['gemini-2.5-flash-preview-tts', 'gemini-2.5-pro-preview-tts'];
 
 export const GEMINI_VOICES = [
-  { id: 'gemini:Aoede', label: '★ Aoede · Giọng người thật (Nữ ấm áp · Gemini)' },
-  { id: 'gemini:Kore', label: '★ Kore · Giọng người thật (Nữ rõ chữ · Gemini)' },
-  { id: 'gemini:Puck', label: '★ Puck · Giọng người thật (Nam tự nhiên · Gemini)' },
-  { id: 'gemini:Charon', label: '★ Charon · Giọng người thật (Nam trầm podcast · Gemini)' },
-  { id: 'gemini:Sulafat', label: '★ Sulafat · Giọng người thật (Nữ dịu dàng · Gemini)' },
+  { id: 'gemini:Aoede', label: '✨ Aoede · Gemini người thật (Nữ ấm áp · ~5s)' },
+  { id: 'gemini:Kore', label: '✨ Kore · Gemini người thật (Nữ rõ chữ · ~5s)' },
+  { id: 'gemini:Puck', label: '✨ Puck · Gemini người thật (Nam tự nhiên · ~5s)' },
+  { id: 'gemini:Charon', label: '✨ Charon · Gemini người thật (Nam trầm · ~5s)' },
+  { id: 'gemini:Sulafat', label: '✨ Sulafat · Gemini người thật (Nữ dịu dàng · ~5s)' },
 ];
 
-let workingGeminiTtsModel = null;
+let workingGeminiTtsModel = store.get('workingGeminiTtsModel', null);
 let queue = []; // [{ text, display, sel }]
 let idx = 0;
 let playing = false;
@@ -85,6 +80,10 @@ export function pcmBase64ToWavBytes(base64, sampleRate = 24000, channels = 1, bi
   return wav;
 }
 
+// WAV im lặng siêu nhỏ (44 byte) để mở khóa <audio> ngay trong user gesture trên iOS Safari
+const SILENT_WAV_URI =
+  'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+
 function getAudio() {
   if (!sharedAudio) {
     sharedAudio = document.createElement('audio');
@@ -92,6 +91,23 @@ function getAudio() {
     sharedAudio.preload = 'auto';
   }
   return sharedAudio;
+}
+
+function unlockSharedAudio() {
+  try {
+    const audio = getAudio();
+    if (!audio.src) {
+      audio.src = SILENT_WAV_URI;
+      const p = audio.play();
+      if (p && typeof p.then === 'function') {
+        p.then(() => {
+          if (audio.src === SILENT_WAV_URI) audio.pause();
+        }).catch(() => {});
+      }
+    }
+  } catch (_) {
+    /* ignore */
+  }
 }
 
 function setSourceBadge(label, warn = false) {
@@ -166,9 +182,10 @@ function ttsApiBase() {
 async function synthesizeGeminiAudio(voiceName, cleanText) {
   const key = (getSettings().geminiKey || '').trim();
   if (!key) throw new Error('Chưa nhập Gemini Key');
-  const models = workingGeminiTtsModel
-    ? [workingGeminiTtsModel, ...GEMINI_TTS_MODELS.filter((m) => m !== workingGeminiTtsModel)]
-    : GEMINI_TTS_MODELS;
+  const models =
+    workingGeminiTtsModel && GEMINI_TTS_MODELS.includes(workingGeminiTtsModel)
+      ? [workingGeminiTtsModel, ...GEMINI_TTS_MODELS.filter((m) => m !== workingGeminiTtsModel)]
+      : GEMINI_TTS_MODELS;
 
   let lastErr = '';
   for (const model of models) {
@@ -185,7 +202,7 @@ async function synthesizeGeminiAudio(voiceName, cleanText) {
                 role: 'user',
                 parts: [
                   {
-                    text: `Đọc tự nhiên, truyền cảm như phát thanh viên tiếng Việt, giữ phát âm tiếng Anh chuẩn cho thuật ngữ kỹ thuật. Chỉ đọc đúng đoạn sau:\n${cleanText}`,
+                    text: `Đọc tự nhiên như phát thanh viên tiếng Việt:\n${cleanText}`,
                   },
                 ],
               },
@@ -198,11 +215,13 @@ async function synthesizeGeminiAudio(voiceName, cleanText) {
             },
           }),
         },
-        16000,
+        9000,
       );
       const j = await r.json().catch(() => ({}));
       if (!r.ok) {
         lastErr = j.error?.message || `HTTP ${r.status}`;
+        // Dừng ngay nếu sai key / hết quota (tránh chờ lặp vô ích qua model khác)
+        if (r.status === 401 || r.status === 403 || r.status === 429) break;
         continue;
       }
       const part = (j.candidates?.[0]?.content?.parts || []).find((p) => p.inlineData?.data);
@@ -210,7 +229,10 @@ async function synthesizeGeminiAudio(voiceName, cleanText) {
         lastErr = 'Không có dữ liệu audio';
         continue;
       }
-      workingGeminiTtsModel = model;
+      if (workingGeminiTtsModel !== model) {
+        workingGeminiTtsModel = model;
+        store.set('workingGeminiTtsModel', model);
+      }
       const mime = String(part.inlineData.mimeType || 'audio/L16;codec=pcm;rate=24000');
       let blob;
       if (/audio\/(mpeg|mp3|wav|ogg|webm)/i.test(mime)) {
@@ -244,7 +266,7 @@ function cloudAudioUrl(voiceId, cleanText) {
 
 async function fetchServerAudioBlob(voiceId, cleanText) {
   const url = cloudAudioUrl(voiceId, cleanText);
-  const r = await fetchWithTimeout(url, {}, 14000);
+  const r = await fetchWithTimeout(url, {}, 7000);
   if (!r.ok) throw new Error(`TTS HTTP ${r.status}`);
   const srcHdr = r.headers.get('X-TTS-Source') || '';
   const blob = await r.blob();
@@ -364,9 +386,15 @@ function renderVoiceSelect() {
   const sel = $('#tts-voice-select');
   if (!sel) return;
   const hasGeminiKey = Boolean((getSettings().geminiKey || '').trim());
+  // Ưu tiên giọng Cloud nhanh (Google < 0.5s / Edge Neural ~1-2s) làm mặc định thay vì ép Gemini chậm (~5-8s)
+  const sortedCloud = [...cloudVoices].sort((a, b) => {
+    const aFast = a.id.startsWith('google:') ? 0 : a.id.startsWith('edge:') ? 1 : 2;
+    const bFast = b.id.startsWith('google:') ? 0 : b.id.startsWith('edge:') ? 1 : 2;
+    return aFast - bFast;
+  });
   const options = [
+    ...sortedCloud.map((c) => ({ id: c.id, label: c.label })),
     ...(hasGeminiKey ? GEMINI_VOICES : []),
-    ...cloudVoices.map((c) => ({ id: c.id, label: c.label })),
     ...localVoices.map((v) => ({ id: `local:${v.voiceURI}`, label: cleanVoiceLabel(v) })),
   ];
   if (!options.length) {
@@ -552,6 +580,20 @@ function speakLocal(cleanText, my) {
   }, 60);
 }
 
+function preloadNextSegment(voiceId) {
+  const nxt = queue[idx + 1];
+  if (
+    !nxt ||
+    voiceId.startsWith('local:') ||
+    voiceId.startsWith('gtts-direct:') ||
+    !navigator.onLine
+  ) {
+    return;
+  }
+  const nextClean = normalizeForViSpeech(nxt.text);
+  getOrFetchSegmentAudio(voiceId, nextClean).catch(() => {});
+}
+
 function playBlobEntry(entry, cleanText, my, voiceId) {
   if (my !== token) return;
   setSourceBadge(entry.sourceLabel, entry.warn);
@@ -569,6 +611,8 @@ function playBlobEntry(entry, cleanText, my, voiceId) {
   audio.play().catch(() => {
     if (my === token) speakLocal(cleanText, my);
   });
+  // Chỉ preload đoạn tiếp theo SAU KHI đoạn hiện tại đã bắt đầu phát (không tranh băng thông/quota!)
+  preloadNextSegment(voiceId);
 }
 
 function speakCurrent() {
@@ -612,20 +656,22 @@ function speakCurrent() {
     playBlobEntry(existing, cleanText, my, voiceId);
   } else {
     const st = $('#tts-status');
-    if (st && voiceId.startsWith('gemini:')) {
-      st.textContent = `🎙️ Đang tạo giọng người thật (${voiceId.slice(7)})…`;
+    if (st) {
+      st.textContent = voiceId.startsWith('gemini:')
+        ? `⏳ Đang tạo giọng Gemini (${voiceId.slice(7)})…`
+        : '⏳ Đang tải giọng đọc…';
     }
     getOrFetchSegmentAudio(voiceId, cleanText)
       .then((entry) => playBlobEntry(entry, cleanText, my, voiceId))
       .catch(() => {
         if (my !== token) return;
-        // Nếu Gemini TTS lỗi → thử fallback sang server /api/tts trước khi xuống giọng máy
-        if (voiceId.startsWith('gemini:')) {
-          const fallbackVoice = cloudVoices[0]?.id || 'google:vi';
+        // Nếu Gemini hoặc Edge lỗi → fallback tức thì sang Google TTS (~0.4s) trước khi xuống giọng máy
+        const fallbackVoice = voiceId === 'google:vi' ? null : 'google:vi';
+        if (fallbackVoice && cloudVoices.some((v) => v.id === fallbackVoice)) {
           fetchServerAudioBlob(fallbackVoice, cleanText)
             .then((entry) =>
               playBlobEntry(
-                { ...entry, sourceLabel: '⚠ Dự phòng Cloud', warn: true },
+                { ...entry, sourceLabel: '⚡ Dự phòng Google', warn: true },
                 cleanText,
                 my,
                 fallbackVoice,
@@ -637,16 +683,10 @@ function speakCurrent() {
         }
       });
   }
-
-  // Preload sẵn 1 đoạn tiếp theo thành Blob URL trong RAM để chuyển đoạn 0ms trên iPhone khóa màn hình
-  const nxt = queue[idx + 1];
-  if (nxt) {
-    const nextClean = normalizeForViSpeech(nxt.text);
-    getOrFetchSegmentAudio(voiceId, nextClean).catch(() => {});
-  }
 }
 
 function start(items) {
+  unlockSharedAudio();
   stopActiveAudio();
   queue = items.filter((x) => x && x.text);
   if (!queue.length) {
