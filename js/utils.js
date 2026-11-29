@@ -5,6 +5,19 @@ export const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ESC[c]);
 
+/** Chỉ cho phép URL http:// hoặc https:// hợp lệ (chặn javascript:, data:, vbscript:) */
+export function safeHttpUrl(raw) {
+  const s = String(raw ?? '').trim();
+  if (!s) return '';
+  try {
+    const u = new URL(s);
+    if (u.protocol === 'https:' || u.protocol === 'http:') return u.href;
+  } catch (_) {
+    /* ignore */
+  }
+  return '';
+}
+
 /** fetch có timeout (AbortController) */
 export async function fetchWithTimeout(url, opts = {}, ms = 12000) {
   const ctl = new AbortController();
@@ -116,19 +129,49 @@ const HTML_ENTITIES = {
   rdquo: '”',
 };
 
-/** Lọc sạch HTML rác → text thuần (tối ưu tốc độ cao không tạo DOMParser mỗi bài) */
+const STRIP_SKIP_TAGS = new Set(['script', 'style', 'noscript']);
+
+/** Lọc sạch HTML rác → text thuần tuyến tính O(n), không backtracking ReDoS */
 export function stripHTML(html = '') {
   if (!html) return '';
-  return String(html)
-    .replace(/<(script|style|noscript)[\s\S]*?<\/\1>/gi, ' ')
-    .replace(/<[^>]+>/g, ' ')
+  const src = String(html).slice(0, 65536);
+  const out = [];
+  let skipTag = null;
+  let i = 0;
+
+  while (i < src.length) {
+    const lt = src.indexOf('<', i);
+    if (lt === -1) {
+      if (!skipTag) out.push(src.slice(i));
+      break;
+    }
+    if (!skipTag && lt > i) out.push(src.slice(i, lt));
+    const gt = src.indexOf('>', lt + 1);
+    if (gt === -1) break;
+    const rawTag = src.slice(lt + 1, gt).trim();
+    const isClose = rawTag.startsWith('/');
+    const m = rawTag.match(/^\/?\s*([a-zA-Z0-9:-]+)/);
+    const tagName = m ? m[1].toLowerCase() : '';
+    const isSelfClose = rawTag.endsWith('/');
+    if (!skipTag) {
+      if (!isClose && !isSelfClose && STRIP_SKIP_TAGS.has(tagName)) skipTag = tagName;
+      else out.push(' ');
+    } else if (isClose && tagName === skipTag) {
+      skipTag = null;
+      out.push(' ');
+    }
+    i = gt + 1;
+  }
+
+  return out
+    .join('')
     .replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, code) => {
       if (code[0] === '#') {
         const cp =
           code[1] === 'x' || code[1] === 'X'
             ? parseInt(code.slice(2), 16)
             : parseInt(code.slice(1), 10);
-        return Number.isFinite(cp) ? String.fromCodePoint(cp) : m;
+        return Number.isFinite(cp) && cp >= 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : m;
       }
       return HTML_ENTITIES[code.toLowerCase()] ?? m;
     })

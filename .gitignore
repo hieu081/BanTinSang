@@ -1,35 +1,34 @@
+# Build & legacy artifacts
+dist/
 index.old.html
 __pycache__/
 *.pyc
 .DS_Store
 Thumbs.db
-.agent/
-.agents/
-node_modules/
-nodejs/
-.browsers/
-.npm-cache/
-.playwright-mcp/
-reports/*
-!reports/.gitkeep
-package.json.qa-backup
 
-
-DEPLOY.md
-
-nodejs/
-.browsers/
-.npm-cache/
-playwright-report/
-test-results/
-coverage/
-reports/
+# Environment & secrets
 .env
 .env.*
 
-# Local QA tools
+# Local tools, runtimes & caches
 node_modules/
+nodejs/
+.venv/
+.pip-cache/
+.tools/
+.browsers/
+.npm-cache/
+.agent/
+.agents/
+.playwright-mcp/
+
+# QA & audit reports
+reports/*
+!reports/.gitkeep
+playwright-report/
+test-results/
+coverage/
 package.json.qa-backup
-.agents/mcp_config.json
 setup-env.ps1
 setup-qa.ps1
+.semgrepignore

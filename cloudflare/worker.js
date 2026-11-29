@@ -1,16 +1,44 @@
-// cloudflare/worker.js — Cloudflare Worker miễn phí (100.000 req/ngày)
-// Hỗ trợ: 5 giọng Microsoft Edge Neural (Hoài My + 4 giọng Song ngữ Việt-Anh), Google TTS dự phòng, /api/rss, /api/article, /api/translate
-// Cập nhật trên Cloudflare: Workers -> mecha-hub-api -> Edit code -> dán toàn bộ file này -> Deploy.
+// cloudflare/worker.js — Cloudflare Worker bảo mật (100.000 req/ngày miễn phí)
+// Hỗ trợ: 5 giọng Microsoft Edge Neural, Google TTS dự phòng, /api/rss, /api/article, /api/translate, /api/sync (KV E2EE)
+// Triển khai khuyến nghị qua Wrangler với cloudflare/wrangler.jsonc.
 
-const CORS = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type',
-  'Access-Control-Expose-Headers': 'X-TTS-Source',
+const DEFAULT_ALLOWED_ORIGINS = [
+  'https://hieu081.github.io',
+  'http://127.0.0.1:5173',
+  'http://localhost:5173',
+  'http://127.0.0.1:8765',
+  'http://localhost:8765',
+];
+
+const DEFAULT_RSS_DOMAINS = [
+  'vnexpress.net',
+  'tinhte.vn',
+  'hackaday.com',
+  'cnx-software.com',
+  'spectrum.ieee.org',
+  'arxiv.org',
+  'bing.com',
+  'news.google.com',
+];
+
+const MAX_RSS_BYTES = 2 * 1024 * 1024;
+const MAX_ARTICLE_BYTES = 512 * 1024;
+const MAX_TRANSLATE_BYTES = 128 * 1024;
+const MAX_SYNC_BYTES = 524288;
+const MAX_TTS_TEXT_LEN = 1500;
+const MAX_TRANSLATE_LEN = 1000;
+const MAX_REDIRECTS = 3;
+
+const BASE_SECURITY_HEADERS = {
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+  'Referrer-Policy': 'no-referrer',
+  Vary: 'Origin',
 };
 
 const CHROME_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36';
 const EDGE_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36 Edg/143.0.0.0';
+// Mã định danh client công khai của Microsoft Edge Read Aloud (không phải secret cá nhân)
 const TRUSTED_CLIENT_TOKEN = '6A5AA1D4EAFF4E9FB37E23D68491D6F4';
 const SEC_MS_GEC_VERSION = '2-143.0.3650.75';
 const EDGE_BASE_URL = 'https://speech.platform.bing.com/consumer/speech/synthesize/readaloud/edge/v1';
@@ -23,12 +51,245 @@ const CLOUD_VOICES = [
   { id: 'edge:en-US-EmmaMultilingualNeural', label: '★ Emma Neural (Nữ — Dịu dàng, rõ chữ)' },
   { id: 'google:vi', label: '★ Google Tiếng Việt (Dự phòng)' },
 ];
+const ALLOWED_VOICE_IDS = new Set(CLOUD_VOICES.map((v) => v.id));
 
-function jsonRes(obj, status = 200) {
+function getAllowedOrigins(env) {
+  const extra = String(env?.ALLOWED_ORIGINS || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  return new Set([...DEFAULT_ALLOWED_ORIGINS, ...extra]);
+}
+
+function resolveCors(request, env) {
+  const origin = request.headers.get('Origin');
+  if (!origin) return { allowed: true, headers: { ...BASE_SECURITY_HEADERS } };
+  const allowSet = getAllowedOrigins(env);
+  if (!allowSet.has(origin)) {
+    return { allowed: false, headers: { ...BASE_SECURITY_HEADERS } };
+  }
+  return {
+    allowed: true,
+    headers: {
+      ...BASE_SECURITY_HEADERS,
+      'Access-Control-Allow-Origin': origin,
+      'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type, X-Sync-Token',
+      'Access-Control-Expose-Headers': 'X-TTS-Source',
+    },
+  };
+}
+
+function jsonRes(obj, status = 200, corsHeaders = BASE_SECURITY_HEADERS, extraHeaders = {}) {
   return new Response(JSON.stringify(obj), {
     status,
-    headers: { 'Content-Type': 'application/json; charset=utf-8', ...CORS },
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Content-Security-Policy': "default-src 'none'",
+      ...corsHeaders,
+      ...extraHeaders,
+    },
   });
+}
+
+function logError(route, err) {
+  const msg = err instanceof Error ? err.message : String(err);
+  console.error(JSON.stringify({ level: 'error', route, error: msg.slice(0, 200) }));
+}
+
+function isIpLiteral(host) {
+  if (!host) return true;
+  if (host.startsWith('[') || host.includes(':')) return true;
+  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(host)) return true;
+  if (/^(0x[0-9a-f]+|\d+)$/i.test(host)) return true;
+  return false;
+}
+
+function matchesDomainAllowlist(host, domains) {
+  return domains.some((d) => host === d || host.endsWith(`.${d}`));
+}
+
+export function validateTargetUrl(raw, { requireRssAllowlist = false, env = null } = {}) {
+  const str = String(raw || '').trim();
+  if (!str || str.length > 2048) throw new Error('URL không hợp lệ');
+  let u;
+  try {
+    u = new URL(str);
+  } catch (_) {
+    throw new Error('URL không hợp lệ');
+  }
+  if (u.protocol !== 'https:' && u.protocol !== 'http:') {
+    throw new Error('Chỉ hỗ trợ giao thức http/https');
+  }
+  if (u.username || u.password) {
+    throw new Error('Không hỗ trợ thông tin xác thực trong URL');
+  }
+  if (u.port && u.port !== '80' && u.port !== '443') {
+    throw new Error('Cổng kết nối không được phép');
+  }
+  const host = u.hostname.toLowerCase().replace(/\.+$/, '');
+  if (
+    !host ||
+    !host.includes('.') ||
+    host === 'localhost' ||
+    host.endsWith('.local') ||
+    host.endsWith('.internal') ||
+    host.endsWith('.localhost') ||
+    host.endsWith('.arpa') ||
+    isIpLiteral(host)
+  ) {
+    throw new Error('Tên miền không được phép');
+  }
+  if (requireRssAllowlist) {
+    const extra = String(env?.EXTRA_RSS_HOSTS || '')
+      .split(',')
+      .map((s) => s.trim().toLowerCase())
+      .filter(Boolean);
+    const allowed = [...DEFAULT_RSS_DOMAINS, ...extra];
+    if (!matchesDomainAllowlist(host, allowed)) {
+      throw new Error('Nguồn RSS không nằm trong danh sách tên miền được phép');
+    }
+  }
+  return u.href;
+}
+
+async function readStreamLimited(stream, maxBytes) {
+  if (!stream) return new Uint8Array(0);
+  const reader = stream.getReader();
+  const chunks = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (value) {
+        total += value.byteLength;
+        if (total > maxBytes) {
+          await reader.cancel();
+          throw new Error('Dữ liệu vượt quá giới hạn kích thước');
+        }
+        chunks.push(value);
+      }
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const out = new Uint8Array(total);
+  let off = 0;
+  for (const c of chunks) {
+    out.set(c, off);
+    off += c.byteLength;
+  }
+  return out;
+}
+
+async function safeFetchUpstream(target, fetchOpts, { maxBytes, requireRssAllowlist = false, env = null }) {
+  let currentUrl = validateTargetUrl(target, { requireRssAllowlist, env });
+  for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+    const res = await fetch(currentUrl, { ...fetchOpts, redirect: 'manual' });
+    if ([301, 302, 303, 307, 308].includes(res.status)) {
+      const loc = res.headers.get('Location');
+      if (res.body) await res.body.cancel().catch(() => {});
+      if (!loc) throw new Error('Redirect thiếu Location');
+      currentUrl = validateTargetUrl(new URL(loc, currentUrl).href, { requireRssAllowlist, env });
+      continue;
+    }
+    const contentLength = Number(res.headers.get('Content-Length') || '0');
+    if (Number.isFinite(contentLength) && contentLength > maxBytes) {
+      if (res.body) await res.body.cancel().catch(() => {});
+      throw new Error('Phản hồi vượt quá giới hạn kích thước');
+    }
+    const bytes = await readStreamLimited(res.body, maxBytes);
+    return { status: res.status, ok: res.ok, headers: res.headers, bytes };
+  }
+  throw new Error('Quá nhiều lần chuyển hướng');
+}
+
+function looksLikeFeedXml(bytes) {
+  const head = new TextDecoder('utf-8', { fatal: false })
+    .decode(bytes.subarray(0, 2048))
+    .replace(/^\uFEFF/, '')
+    .trimStart()
+    .toLowerCase();
+  return (
+    head.includes('<?xml') ||
+    head.includes('<rss') ||
+    head.includes('<feed') ||
+    head.includes('<rdf:rdf') ||
+    head.includes('<channel')
+  );
+}
+
+const SKIP_HTML_TAGS = new Set([
+  'script',
+  'style',
+  'noscript',
+  'svg',
+  'iframe',
+  'nav',
+  'footer',
+  'aside',
+  'form',
+]);
+
+/** Trích xuất text bài báo tuyến tính O(n) chống ReDoS */
+export function extractArticleText(html, limit = 6500) {
+  const src = String(html || '');
+  const n = src.length;
+  const out = [];
+  let skipTag = null;
+  let i = 0;
+  let outLen = 0;
+
+  while (i < n && outLen < limit + 1024) {
+    const lt = src.indexOf('<', i);
+    if (lt === -1) {
+      if (!skipTag) {
+        const chunk = src.slice(i);
+        out.push(chunk);
+        outLen += chunk.length;
+      }
+      break;
+    }
+    if (!skipTag && lt > i) {
+      const chunk = src.slice(i, lt);
+      out.push(chunk);
+      outLen += chunk.length;
+    }
+    const gt = src.indexOf('>', lt + 1);
+    if (gt === -1) break;
+    const rawTag = src.slice(lt + 1, gt).trim();
+    const isClose = rawTag.startsWith('/');
+    const nameMatch = rawTag.match(/^\/?\s*([a-zA-Z0-9:-]+)/);
+    const tagName = nameMatch ? nameMatch[1].toLowerCase() : '';
+    const isSelfClose = rawTag.endsWith('/');
+
+    if (!skipTag) {
+      if (!isClose && !isSelfClose && SKIP_HTML_TAGS.has(tagName)) {
+        skipTag = tagName;
+      } else {
+        out.push(' ');
+        outLen += 1;
+      }
+    } else if (isClose && tagName === skipTag) {
+      skipTag = null;
+      out.push(' ');
+      outLen += 1;
+    }
+    i = gt + 1;
+  }
+
+  return out
+    .join('')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, limit);
 }
 
 /* ==========================================================================
@@ -200,13 +461,18 @@ function randomHex(nBytes) {
   return toHexUpper(a);
 }
 
-const escXml = (s) => String(s)
-  .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, ' ')
-  .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+export const escXml = (s) =>
+  String(s)
+    .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, ' ')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 
-function formatEdgeVoice(v) {
-  const m = String(v || '').match(/^([a-z]{2,})-([A-Z]{2,})-(.+Neural)$/);
-  if (!m) return v;
+export function formatEdgeVoice(v) {
+  const m = String(v || '').match(/^([a-z]{2,})-([A-Z]{2,})-([A-Za-z0-9-]+Neural)$/);
+  if (!m) throw new Error('Giọng Edge Neural không hợp lệ');
   let [, lang, region, name] = m;
   const dash = name.indexOf('-');
   if (dash !== -1) {
@@ -247,7 +513,7 @@ async function synthEdgeNeural(text, voiceName, rateNum = 1.0) {
   const ratePct = Math.max(-40, Math.min(50, Math.round((rateNum - 1.0) * 100)));
   const rateStr = `${ratePct >= 0 ? '+' : ''}${ratePct}%`;
   const ts = edgeDateString();
-  const fullVoice = formatEdgeVoice(voiceName);
+  const fullVoice = escXml(formatEdgeVoice(voiceName));
   const ssml = `<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='en-US'><voice name='${fullVoice}'><prosody pitch='+0Hz' rate='${rateStr}' volume='+0%'>${escXml(text)}</prosody></voice></speak>`;
 
   return new Promise((resolve, reject) => {
@@ -326,7 +592,7 @@ async function synthGoogleTTS(text) {
     const gUrl = `https://translate.google.com/translate_tts?ie=UTF-8&tl=vi&client=tw-ob&q=${encodeURIComponent(c)}`;
     const r = await fetch(gUrl, { headers: { 'User-Agent': CHROME_UA } });
     if (!r.ok) throw new Error(`Google TTS HTTP ${r.status}`);
-    return new Uint8Array(await r.arrayBuffer());
+    return readStreamLimited(r.body, 512 * 1024);
   }));
   const total = buffers.reduce((s, b) => s + b.length, 0);
   const merged = new Uint8Array(total);
@@ -337,8 +603,16 @@ async function synthGoogleTTS(text) {
 
 export default {
   async fetch(request, env) {
-    if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
+    const cors = resolveCors(request, env);
+    if (request.method === 'OPTIONS') {
+      if (!cors.allowed) return new Response(null, { status: 403, headers: BASE_SECURITY_HEADERS });
+      return new Response(null, { status: 204, headers: cors.headers });
+    }
     const reqUrl = new URL(request.url);
+
+    if (reqUrl.pathname.startsWith('/api/') && !cors.allowed) {
+      return jsonRes({ error: 'Origin không được phép' }, 403, BASE_SECURITY_HEADERS);
+    }
 
     if (reqUrl.pathname === '/api/capabilities') {
       return jsonRes({
@@ -348,97 +622,153 @@ export default {
         edgeNeural: true,
         cloudSync: Boolean(env?.SYNC_KV),
         cloudVoices: CLOUD_VOICES,
-      });
+      }, 200, cors.headers);
     }
 
     if (reqUrl.pathname === '/api/sync') {
       if (!env?.SYNC_KV) {
         return jsonRes(
-          { error: 'Worker chưa gắn KV Namespace tên SYNC_KV. Vào Cloudflare → Workers → Settings → Bindings → Add KV (Variable name: SYNC_KV).' },
+          { error: 'Worker chưa gắn KV Namespace tên SYNC_KV.' },
           501,
+          cors.headers,
+          { 'Cache-Control': 'no-store' },
         );
       }
+      if (reqUrl.searchParams.has('code')) {
+        return jsonRes(
+          { error: 'Vui lòng truyền token đồng bộ qua header X-Sync-Token' },
+          400,
+          cors.headers,
+          { 'Cache-Control': 'no-store' },
+        );
+      }
+      const token = (request.headers.get('X-Sync-Token') || '').trim().toLowerCase();
+      if (!/^[a-f0-9]{32,64}$/.test(token)) {
+        return jsonRes({ error: 'Token đồng bộ không hợp lệ' }, 400, cors.headers, { 'Cache-Control': 'no-store' });
+      }
       if (request.method === 'GET') {
-        const code = (reqUrl.searchParams.get('code') || '').trim();
-        if (!/^[a-f0-9]{16,64}$/i.test(code)) return jsonRes({ error: 'Mã đồng bộ không hợp lệ' }, 400);
-        const raw = await env.SYNC_KV.get(`sync:${code.toLowerCase()}`);
-        if (!raw) return jsonRes({ ok: true, empty: true });
-        return jsonRes({ ok: true, payload: JSON.parse(raw) });
+        const raw = await env.SYNC_KV.get(`sync:${token}`);
+        if (!raw) return jsonRes({ ok: true, empty: true }, 200, cors.headers, { 'Cache-Control': 'no-store' });
+        return jsonRes({ ok: true, payload: JSON.parse(raw) }, 200, cors.headers, { 'Cache-Control': 'no-store' });
       }
       if (request.method === 'POST') {
-        const rawBody = await request.text();
-        if (rawBody.length > 524288) return jsonRes({ error: 'Gói đồng bộ vượt quá giới hạn 512 KB' }, 413);
+        const ctype = (request.headers.get('Content-Type') || '').split(';')[0].trim().toLowerCase();
+        if (ctype !== 'application/json') {
+          return jsonRes({ error: 'Yêu cầu Content-Type: application/json' }, 415, cors.headers, { 'Cache-Control': 'no-store' });
+        }
+        const clen = Number(request.headers.get('Content-Length') || '0');
+        if (Number.isFinite(clen) && clen > MAX_SYNC_BYTES) {
+          return jsonRes({ error: 'Gói đồng bộ vượt quá giới hạn 512 KB' }, 413, cors.headers, { 'Cache-Control': 'no-store' });
+        }
+        let rawBytes;
+        try {
+          rawBytes = await readStreamLimited(request.body, MAX_SYNC_BYTES);
+        } catch (_) {
+          return jsonRes({ error: 'Gói đồng bộ vượt quá giới hạn 512 KB' }, 413, cors.headers, { 'Cache-Control': 'no-store' });
+        }
         let body;
-        try { body = JSON.parse(rawBody); } catch (_) { return jsonRes({ error: 'JSON không hợp lệ' }, 400); }
-        const code = String(body?.code || '').trim();
-        if (!/^[a-f0-9]{16,64}$/i.test(code)) return jsonRes({ error: 'Mã đồng bộ không hợp lệ' }, 400);
-        if (!body?.payload || typeof body.payload !== 'object') return jsonRes({ error: 'Thiếu dữ liệu payload' }, 400);
+        try {
+          body = JSON.parse(new TextDecoder().decode(rawBytes));
+        } catch (_) {
+          return jsonRes({ error: 'JSON không hợp lệ' }, 400, cors.headers, { 'Cache-Control': 'no-store' });
+        }
+        if (!body?.payload || typeof body.payload !== 'object' || Array.isArray(body.payload)) {
+          return jsonRes({ error: 'Thiếu dữ liệu payload' }, 400, cors.headers, { 'Cache-Control': 'no-store' });
+        }
         const saved = { ...body.payload, syncedAt: Date.now() };
-        await env.SYNC_KV.put(`sync:${code.toLowerCase()}`, JSON.stringify(saved));
-        return jsonRes({ ok: true, syncedAt: saved.syncedAt });
+        await env.SYNC_KV.put(`sync:${token}`, JSON.stringify(saved));
+        return jsonRes({ ok: true, syncedAt: saved.syncedAt }, 200, cors.headers, { 'Cache-Control': 'no-store' });
       }
-      return jsonRes({ error: 'Method not allowed' }, 405);
+      return jsonRes({ error: 'Method not allowed' }, 405, cors.headers, { 'Cache-Control': 'no-store' });
     }
 
     if (reqUrl.pathname === '/api/article') {
       const target = (reqUrl.searchParams.get('url') || '').trim();
-      if (!/^https?:\/\//i.test(target)) return jsonRes({ error: 'URL không hợp lệ' }, 400);
       try {
-        const res = await fetch(target, {
-          redirect: 'follow',
-          headers: { 'User-Agent': CHROME_UA, 'Accept-Language': 'vi-VN,vi;q=0.9,en;q=0.8' },
-          cf: { cacheTtl: 600, cacheEverything: true },
-        });
-        const html = await res.text();
-        const cleaned = html
-          .replace(/<(script|style|noscript|svg|iframe|nav|footer|aside|form)[\s\S]*?<\/\1>/gi, ' ')
-          .replace(/<[^>]+>/g, ' ')
-          .replace(/&nbsp;/gi, ' ').replace(/&amp;/gi, '&').replace(/&quot;/gi, '"').replace(/&#39;/gi, "'")
-          .replace(/\s+/g, ' ').trim().slice(0, 6500);
-        return jsonRes({ ok: true, text: cleaned });
+        validateTargetUrl(target, { requireRssAllowlist: false, env });
+      } catch (ve) {
+        return jsonRes({ error: ve.message }, 400, cors.headers);
+      }
+      try {
+        const res = await safeFetchUpstream(
+          target,
+          {
+            headers: { 'User-Agent': CHROME_UA, 'Accept-Language': 'vi-VN,vi;q=0.9,en;q=0.8' },
+            cf: { cacheTtl: 600, cacheEverything: true },
+          },
+          { maxBytes: MAX_ARTICLE_BYTES, requireRssAllowlist: false, env },
+        );
+        if (!res.ok) return jsonRes({ error: 'Không tải được nội dung bài viết' }, 502, cors.headers);
+        const html = new TextDecoder('utf-8', { fatal: false }).decode(res.bytes);
+        const cleaned = extractArticleText(html, 6500);
+        return jsonRes({ ok: true, text: cleaned }, 200, cors.headers);
       } catch (e) {
-        return jsonRes({ error: String(e) }, 502);
+        logError('/api/article', e);
+        return jsonRes({ error: 'Không tải được nội dung bài viết' }, 502, cors.headers);
       }
     }
 
     if (reqUrl.pathname === '/api/rss') {
       const target = (reqUrl.searchParams.get('url') || '').trim();
-      if (!/^https?:\/\//i.test(target)) return jsonRes({ error: 'URL không hợp lệ' }, 400);
       try {
-        const res = await fetch(target, {
-          redirect: 'follow',
-          headers: {
-            'User-Agent': CHROME_UA,
-            'Accept': 'application/rss+xml, application/atom+xml, application/xml, text/xml, */*;q=0.8',
-            'Accept-Language': 'vi-VN,vi;q=0.9,en-US;q=0.8,en;q=0.7',
+        validateTargetUrl(target, { requireRssAllowlist: true, env });
+      } catch (ve) {
+        return jsonRes({ error: ve.message }, 400, cors.headers);
+      }
+      try {
+        const res = await safeFetchUpstream(
+          target,
+          {
+            headers: {
+              'User-Agent': CHROME_UA,
+              Accept: 'application/rss+xml, application/atom+xml, application/xml, text/xml, */*;q=0.5',
+              'Accept-Language': 'vi-VN,vi;q=0.9,en-US;q=0.8,en;q=0.7',
+            },
+            cf: { cacheTtl: 300, cacheEverything: true },
           },
-          cf: { cacheTtl: 300, cacheEverything: true },
-        });
-        return new Response(await res.arrayBuffer(), {
-          status: res.status,
+          { maxBytes: MAX_RSS_BYTES, requireRssAllowlist: true, env },
+        );
+        if (!res.ok) return jsonRes({ error: 'Nguồn RSS trả lỗi' }, 502, cors.headers);
+        if (!looksLikeFeedXml(res.bytes)) {
+          return jsonRes({ error: 'Nội dung trả về không phải RSS/XML hợp lệ' }, 415, cors.headers);
+        }
+        return new Response(res.bytes, {
+          status: 200,
           headers: {
-            'Content-Type': res.headers.get('Content-Type') || 'application/xml; charset=utf-8',
+            'Content-Type': 'application/xml; charset=utf-8',
+            'Content-Security-Policy': "default-src 'none'; sandbox",
             'Cache-Control': 'public, max-age=300',
-            ...CORS,
+            ...cors.headers,
           },
         });
       } catch (e) {
-        return jsonRes({ error: String(e) }, 502);
+        logError('/api/rss', e);
+        return jsonRes({ error: 'Không tải được nguồn RSS' }, 502, cors.headers);
       }
     }
 
     if (reqUrl.pathname === '/api/translate') {
       const q = (reqUrl.searchParams.get('q') || '').trim();
-      if (!q) return jsonRes({ error: 'Thiếu nội dung q' }, 400);
+      if (!q || q.length > MAX_TRANSLATE_LEN) {
+        return jsonRes({ error: 'Nội dung q trống hoặc vượt giới hạn' }, 400, cors.headers);
+      }
       const tUrl = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=vi&dt=t&q=${encodeURIComponent(q)}`;
       try {
         const res = await fetch(tUrl, { headers: { 'User-Agent': CHROME_UA } });
-        return new Response(await res.text(), {
-          status: res.status,
-          headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=86400', ...CORS },
+        if (!res.ok) return jsonRes({ error: 'Không dịch được nội dung' }, 502, cors.headers);
+        const bytes = await readStreamLimited(res.body, MAX_TRANSLATE_BYTES);
+        return new Response(bytes, {
+          status: 200,
+          headers: {
+            'Content-Type': 'application/json; charset=utf-8',
+            'Content-Security-Policy': "default-src 'none'",
+            'Cache-Control': 'public, max-age=86400',
+            ...cors.headers,
+          },
         });
       } catch (e) {
-        return jsonRes({ error: String(e) }, 502);
+        logError('/api/translate', e);
+        return jsonRes({ error: 'Không dịch được nội dung' }, 502, cors.headers);
       }
     }
 
@@ -446,7 +776,12 @@ export default {
       const text = (reqUrl.searchParams.get('text') || '').trim();
       const voice = (reqUrl.searchParams.get('voice') || 'edge:vi-VN-HoaiMyNeural').trim();
       const rate = Number(reqUrl.searchParams.get('rate') || '1.0') || 1.0;
-      if (!text) return jsonRes({ error: 'Thiếu text' }, 400);
+      if (!ALLOWED_VOICE_IDS.has(voice)) {
+        return jsonRes({ error: 'Giọng đọc không hợp lệ' }, 400, cors.headers);
+      }
+      if (!text || text.length > MAX_TTS_TEXT_LEN) {
+        return jsonRes({ error: 'Nội dung text trống hoặc vượt giới hạn' }, 400, cors.headers);
+      }
       try {
         let mp3;
         let ttsSource = 'google';
@@ -456,22 +791,33 @@ export default {
             mp3 = await synthEdgeNeural(text, vname, rate);
             ttsSource = `edge:${vname}`;
           } catch (edgeErr) {
-            // Dự phòng tức thì sang Google TTS để không bao giờ im tiếng
+            logError('/api/tts:edge-fallback', edgeErr);
             mp3 = await synthGoogleTTS(text);
-            ttsSource = `google-fallback:${String(edgeErr?.message || edgeErr).slice(0, 60)}`;
+            ttsSource = 'google-fallback';
           }
         } else {
           mp3 = await synthGoogleTTS(text);
         }
         return new Response(mp3, {
           status: 200,
-          headers: { 'Content-Type': 'audio/mpeg', 'Cache-Control': 'public, max-age=3600', 'X-TTS-Source': ttsSource, ...CORS },
+          headers: {
+            'Content-Type': 'audio/mpeg',
+            'Content-Security-Policy': "default-src 'none'",
+            'Cache-Control': 'public, max-age=3600',
+            'X-TTS-Source': ttsSource,
+            ...cors.headers,
+          },
         });
       } catch (e) {
-        return jsonRes({ error: String(e) }, 502);
+        logError('/api/tts', e);
+        return jsonRes({ error: 'Không tạo được âm thanh TTS' }, 502, cors.headers);
       }
     }
 
-    return jsonRes({ ok: true, service: 'Mechatronics Morning Hub Worker v2 (Edge Neural + Google TTS)', voices: CLOUD_VOICES.length });
+    return jsonRes(
+      { ok: true, service: 'Mechatronics Morning Hub Worker v3 (Hardened)', voices: CLOUD_VOICES.length },
+      200,
+      cors.headers,
+    );
   },
 };

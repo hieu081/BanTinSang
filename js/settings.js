@@ -7,11 +7,13 @@ import {
   importAll,
   cloudSync,
   clearCache,
+  isValidWorkerUrl,
+  MIN_SYNC_CODE_LEN,
   DEFAULT_FEEDS,
   DEFAULT_LOCATION,
 } from './storage.js';
 import { searchPlace } from './telemetry.js';
-import { $, $$, esc, toast, downloadFile, num, timeAgo } from './utils.js';
+import { $, $$, esc, safeHttpUrl, toast, downloadFile, num, timeAgo } from './utils.js';
 
 export function applyTheme(theme = getSettings().theme) {
   let resolved = theme;
@@ -27,6 +29,12 @@ export function render() {
   const pane = $('#pane-settings');
   if (!pane) return;
   const s = getSettings();
+  const latStr = Number.isFinite(Number(s.location?.lat))
+    ? String(Number(s.location.lat))
+    : '20.94';
+  const lonStr = Number.isFinite(Number(s.location?.lon))
+    ? String(Number(s.location.lon))
+    : '105.97';
   pane.innerHTML = `
     <!-- Tiết kiệm 4G -->
     <div class="card settings-group">
@@ -39,9 +47,9 @@ export function render() {
 
     <!-- Vị trí & GPS -->
     <div class="card settings-group">
-      <div class="card-head"><div class="card-title">📍 Vị trí & Thời tiết</div><span class="tag mono">${s.location.lat}, ${s.location.lon}</span></div>
+      <div class="card-head"><div class="card-title">📍 Vị trí & Thời tiết</div><span class="tag mono">${esc(latStr)}, ${esc(lonStr)}</span></div>
       <div class="switch-row">
-        <div><div>Ưu tiên GPS trình duyệt</div><div class="small muted">Nếu từ chối sẽ tự fallback về vị trí mặc định</div></div>
+        <div><div>Dùng GPS trình duyệt (tùy chọn)</div><div class="small muted">Tắt mặc định để bảo vệ vị trí; tọa độ GPS được làm tròn ~1 km</div></div>
         <label class="switch"><input type="checkbox" id="set-gps" ${s.useGPS ? 'checked' : ''}><span></span></label>
       </div>
       <div class="row" style="margin-top:10px">
@@ -52,8 +60,8 @@ export function render() {
       </div>
       <ul class="geo-results" id="geo-results"></ul>
       <div class="grid-2" style="margin-top:8px">
-        <label class="field"><span>Vĩ độ (Lat)</span><input class="input mono" id="set-lat" type="text" inputmode="decimal" value="${s.location.lat}"></label>
-        <label class="field"><span>Kinh độ (Lon)</span><input class="input mono" id="set-lon" type="text" inputmode="decimal" value="${s.location.lon}"></label>
+        <label class="field"><span>Vĩ độ (Lat)</span><input class="input mono" id="set-lat" type="text" inputmode="decimal" value="${esc(latStr)}"></label>
+        <label class="field"><span>Kinh độ (Lon)</span><input class="input mono" id="set-lon" type="text" inputmode="decimal" value="${esc(lonStr)}"></label>
       </div>
       <div class="btn-row" style="margin-top:8px">
         <button class="btn sm primary" id="set-loc-save">Lưu vị trí mặc định</button>
@@ -128,6 +136,10 @@ export function render() {
         <button class="btn sm ghost" id="set-worker-del" ${s.workerUrl ? '' : 'disabled'}>Xóa</button>
       </div>
       <p class="hint">Deploy miễn phí tệp <code>cloudflare/worker.js</code> (100.000 lượt/ngày) để mở web từ 4G iPhone vẫn đạt 9/9 nguồn RSS + giọng Cloud Audio.</p>
+      <div class="switch-row" style="margin-top:8px;padding-top:8px;border-top:1px solid var(--border)">
+        <div><div>Cho phép proxy RSS công cộng dự phòng</div><div class="small muted">Chỉ bật nếu không dùng Worker/server.py (tránh gửi URL RSS qua bên thứ ba)</div></div>
+        <label class="switch"><input type="checkbox" id="set-pubproxy" ${s.allowPublicProxies ? 'checked' : ''}><span></span></label>
+      </div>
     </div>
 
     <!-- Gemini AI BYOK -->
@@ -135,7 +147,7 @@ export function render() {
       <div class="card-head"><div class="card-title">✨ Gemini AI (BYOK — Tùy chọn)</div><span class="tag">${s.geminiKey ? 'Đã cấu hình' : 'Chưa nhập'}</span></div>
       <div class="row">
         <label class="field"><span>Gemini API Key (lưu cục bộ tại máy bạn)</span>
-          <input class="input mono" id="set-gkey" type="password" value="${esc(s.geminiKey || '')}" placeholder="AIzaSy…">
+          <input class="input mono" id="set-gkey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="AIzaSy…">
         </label>
         <button class="btn" id="set-gkey-eye" style="flex:0 0 auto" aria-label="Ẩn/hiện key">👁</button>
       </div>
@@ -143,7 +155,7 @@ export function render() {
         <button class="btn sm primary" id="set-gkey-save">Lưu API Key</button>
         <button class="btn sm danger" id="set-gkey-del" ${s.geminiKey ? '' : 'disabled'}>Xóa Key</button>
       </div>
-      <p class="hint">Gọi thẳng endpoint chính thức <code class="mono">gemini-2.5-flash</code>. Không nhập key mọi tính năng khác vẫn chạy bình thường.</p>
+      <p class="hint">Gọi thẳng endpoint chính thức qua HTTP header <code>x-goog-api-key</code>. Không nhập key mọi tính năng khác vẫn chạy bình thường.</p>
     </div>
 
     <!-- Groq AI (Ưu tiên siêu tốc < 1 giây — Miễn phí) -->
@@ -151,7 +163,7 @@ export function render() {
       <div class="card-head"><div class="card-title">⚡ Groq AI (Siêu tốc &lt; 1 giây)</div><span class="tag ${s.groqKey ? 'green' : ''}">${s.groqKey ? 'Đã cấu hình' : 'Chưa nhập'}</span></div>
       <div class="row">
         <label class="field"><span>Groq API Key (lưu cục bộ trên máy bạn)</span>
-          <input class="input mono" id="set-groqkey" type="password" value="${esc(s.groqKey || '')}" placeholder="gsk_…">
+          <input class="input mono" id="set-groqkey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="gsk_…">
         </label>
         <button class="btn" id="set-groqkey-eye" style="flex:0 0 auto" aria-label="Ẩn/hiện Groq key">👁</button>
       </div>
@@ -178,25 +190,25 @@ export function render() {
       </div>
     </div>
 
-    <!-- Đồng bộ 2 chiều iPhone <-> Máy tính (Cloudflare KV) -->
+    <!-- Đồng bộ 2 chiều iPhone <-> Máy tính (Cloudflare KV E2EE) -->
     <div class="card settings-group">
       <div class="card-head">
-        <div class="card-title">☁️ Đồng bộ 2 chiều (iPhone ↔ PC)</div>
+        <div class="card-title">☁️ Đồng bộ 2 chiều E2EE (iPhone ↔ PC)</div>
         <span class="tag ${s.syncCode ? 'green' : ''}">${s.syncCode ? 'Đã đặt mã' : 'Chưa bật'}</span>
       </div>
       <div class="row">
-        <label class="field"><span>Mã đồng bộ bí mật (nhập giống nhau trên iPhone &amp; PC)</span>
-          <input class="input mono" id="set-synccode" type="password" value="${esc(s.syncCode || '')}" placeholder="VD: hieu-mecha-2026">
+        <label class="field"><span>Mã đồng bộ bí mật (≥ ${MIN_SYNC_CODE_LEN} ký tự, mã hóa AES-256-GCM đầu cuối)</span>
+          <input class="input mono" id="set-synccode" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Bấm 🎲 để tạo mã ngẫu nhiên an toàn">
         </label>
         <button class="btn" id="set-synccode-eye" style="flex:0 0 auto" aria-label="Ẩn/hiện mã đồng bộ">👁</button>
-        <button class="btn" id="set-synccode-gen" style="flex:0 0 auto" title="Tạo mã ngẫu nhiên">🎲</button>
+        <button class="btn" id="set-synccode-gen" style="flex:0 0 auto" title="Tạo mã ngẫu nhiên CSPRNG">🎲</button>
       </div>
       <div class="btn-row" style="margin-top:8px">
         <button class="btn sm primary" id="btn-sync-merge">🔄 Đồng bộ gộp 2 chiều</button>
         <button class="btn sm" id="btn-sync-push">⬆️ Đẩy lên Cloud</button>
         <button class="btn sm" id="btn-sync-pull">⬇️ Kéo về máy</button>
       </div>
-      <p class="hint" id="sync-cloud-status">${store.get('lastCloudSync') ? `✓ Đồng bộ gần nhất: ${esc(timeAgo(store.get('lastCloudSync')))}` : 'Đồng bộ tự động Lab Log, Sửa máy, Kho Pan bệnh & Bài đã lưu (không gửi API Key). Cần gắn KV tên <code>SYNC_KV</code> vào Worker <code>mecha-hub-api</code>.'}</p>
+      <p class="hint" id="sync-cloud-status">${store.get('lastCloudSync') ? `✓ Đồng bộ gần nhất: ${esc(timeAgo(store.get('lastCloudSync')))}` : 'Dữ liệu được mã hóa AES-256-GCM trước khi lên KV (không gửi API Key, mã đồng bộ hay Worker URL).'}</p>
     </div>
 
     <!-- Sao lưu & Khôi phục -->
@@ -211,9 +223,17 @@ export function render() {
         <button class="btn sm" id="btn-force-update">🔄 Cập nhật bản mới nhất</button>
         <button class="btn sm danger" id="btn-clear-cache">Xóa cache tin</button>
       </div>
-      <p class="hint">Xuất toàn bộ cài đặt, Bookmarks và Lab Log ra tệp <code>.json</code> để không mất dữ liệu khi đổi iPhone hoặc xóa cache Safari.</p>
+      <p class="hint">Xuất toàn bộ cài đặt, Bookmarks và Lab Log ra tệp <code>.json</code> (tự loại bỏ API Key và mã đồng bộ).</p>
     </div>
   `;
+
+  // Gán giá trị khóa qua DOM property (không chèn plaintext vào thuộc tính HTML value="...")
+  const gInp = $('#set-gkey');
+  const qInp = $('#set-groqkey');
+  const sInp = $('#set-synccode');
+  if (gInp) gInp.value = s.geminiKey || '';
+  if (qInp) qInp.value = s.groqKey || '';
+  if (sInp) sInp.value = s.syncCode || '';
 }
 
 export function init() {
@@ -238,6 +258,13 @@ export function init() {
     }
     if (t.id === 'set-gnews') {
       saveSettings({ gnewsEnabled: t.checked });
+      return;
+    }
+    if (t.id === 'set-pubproxy') {
+      saveSettings({ allowPublicProxies: t.checked });
+      toast(
+        t.checked ? 'Đã bật proxy RSS công cộng dự phòng' : 'Đã tắt proxy công cộng bên thứ ba',
+      );
       return;
     }
     if (t.dataset.ftoggle) {
@@ -333,10 +360,10 @@ export function init() {
       return;
     }
     if (btn.id === 'add-fbtn') {
-      const name = $('#add-fname').value.trim();
-      const url = $('#add-furl').value.trim();
+      const name = $('#add-fname').value.trim().slice(0, 80);
+      const url = safeHttpUrl($('#add-furl').value.trim());
       const group = $('#add-fgroup').value;
-      if (!name || !/^https?:\/\//i.test(url)) {
+      if (!name || !url) {
         toast('Nhập tên và URL hợp lệ (http/https)');
         return;
       }
@@ -373,8 +400,10 @@ export function init() {
     }
     if (btn.id === 'set-worker-save') {
       const url = $('#set-worker').value.trim().replace(/\/+$/, '');
-      if (url && !/^https?:\/\//i.test(url)) {
-        toast('URL Worker phải bắt đầu bằng https://');
+      if (url && !isValidWorkerUrl(url)) {
+        toast(
+          'URL Worker phải bắt đầu bằng https:// (chỉ cho phép http:// với localhost/127.0.0.1)',
+        );
         return;
       }
       saveSettings({ workerUrl: url });
@@ -444,17 +473,20 @@ export function init() {
       return;
     }
     if (btn.id === 'set-synccode-gen') {
-      const rand = `hieu-${Math.random().toString(36).slice(2, 6)}-${Math.random().toString(36).slice(2, 6)}`;
+      const bytes = new Uint8Array(12);
+      crypto.getRandomValues(bytes);
+      const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+      const rand = `${hex.slice(0, 6)}-${hex.slice(6, 12)}-${hex.slice(12, 18)}-${hex.slice(18, 24)}`;
       $('#set-synccode').value = rand;
       $('#set-synccode').type = 'text';
       saveSettings({ syncCode: rand });
-      toast('Đã tạo mã đồng bộ — hãy nhập mã này trên máy kia!');
+      toast('Đã tạo mã đồng bộ ngẫu nhiên bảo mật — hãy lưu lại để nhập trên máy kia!');
       return;
     }
     if (btn.id === 'btn-sync-merge' || btn.id === 'btn-sync-push' || btn.id === 'btn-sync-pull') {
       const code = $('#set-synccode').value.trim();
-      if (code.length < 4) {
-        toast('Hãy nhập mã đồng bộ tối thiểu 4 ký tự trước');
+      if (code.length < MIN_SYNC_CODE_LEN) {
+        toast(`Hãy nhập mã đồng bộ tối thiểu ${MIN_SYNC_CODE_LEN} ký tự trước`);
         return;
       }
       saveSettings({ syncCode: code });

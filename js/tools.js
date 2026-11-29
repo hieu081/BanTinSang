@@ -1302,7 +1302,17 @@ function bindPartsLookup() {
   const box = $('#parts-list');
   const aiOut = $('#parts-ai-out');
   const aiBtn = $('#parts-ai-btn');
-  let aiCache = store.get('partsAiCache', {});
+  const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+  const safeCacheMap = (raw) => {
+    const map = Object.create(null);
+    if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+      for (const [k, v] of Object.entries(raw)) {
+        if (!FORBIDDEN_KEYS.has(k) && v && typeof v === 'object') map[k] = v;
+      }
+    }
+    return map;
+  };
+  let aiCache = safeCacheMap(store.get('partsAiCache', {}));
 
   const renderCard = (p, isOnline = false) => `
     <div class="result" style="margin-top:8px;font-family:var(--font)">
@@ -1317,21 +1327,21 @@ function bindPartsLookup() {
     </div>`;
 
   const lookupOnline = async (codeRaw) => {
-    const code = (codeRaw || inp.value || '').trim().toUpperCase();
-    if (!code) {
+    const code = (codeRaw || inp.value || '').trim().toUpperCase().slice(0, 64);
+    if (!code || FORBIDDEN_KEYS.has(code.toLowerCase())) {
       toast('Nhập mã linh kiện cần tra (VD: IKW40N120H3, OB2263…)');
       inp.focus();
       return;
     }
-    if (aiCache[code]) {
+    if (Object.hasOwn(aiCache, code)) {
       aiOut.innerHTML = renderCard(aiCache[code], true);
       return;
     }
     if (!hasAIKey()) {
       aiOut.innerHTML = `<div class="result" style="font-family:var(--font);font-size:13px">
         Chưa có API Key AI (Gemini / Groq) để tra tự động. Mở nhanh:
-        <a href="https://www.alldatasheet.com/view.jsp?Searchword=${encodeURIComponent(code)}" target="_blank" rel="noopener">AllDatasheet (${esc(code)})</a> ·
-        <a href="https://www.lcsc.com/search?q=${encodeURIComponent(code)}" target="_blank" rel="noopener">LCSC</a>
+        <a href="https://www.alldatasheet.com/view.jsp?Searchword=${encodeURIComponent(code)}" target="_blank" rel="noopener noreferrer">AllDatasheet (${esc(code)})</a> ·
+        <a href="https://www.lcsc.com/search?q=${encodeURIComponent(code)}" target="_blank" rel="noopener noreferrer">LCSC</a>
       </div>`;
       return;
     }
@@ -1344,13 +1354,30 @@ Tra cứu chính xác linh kiện mã "${code}". Chỉ trả về JSON thuần t
 {"name":"${code}","type":"Loại linh kiện (VD: IGBT bếp từ / MOSFET máy hàn / IC nguồn xung)","pkg":"Kiểu vỏ (VD: TO-247 / DIP-8)","pins":"Thứ tự chân nhìn từ mặt chữ","spec":"Thông số điện áp, dòng, tần số chính","equiv":"3-5 mã thay thế tương đương hoặc nâng cấp dễ mua tại Việt Nam","note":"Lưu ý sống còn khi thay trên bếp từ/máy hàn"}`;
       const raw = await callGemini(key, prompt);
       const m = raw.match(/\{[\s\S]*\}/);
-      const obj = JSON.parse(m ? m[0] : raw);
-      if (!obj?.pins) throw new Error('Không phân tích được thông tin chân');
+      const parsed = JSON.parse(m ? m[0] : raw);
+      if (
+        !parsed ||
+        typeof parsed !== 'object' ||
+        typeof parsed.pins !== 'string' ||
+        !parsed.pins.trim()
+      ) {
+        throw new Error('Không phân tích được thông tin chân');
+      }
+      const cleanStr = (v, max = 300) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+      const obj = {
+        name: cleanStr(parsed.name, 64) || code,
+        type: cleanStr(parsed.type, 120) || 'Linh kiện điện tử',
+        pkg: cleanStr(parsed.pkg, 64),
+        pins: cleanStr(parsed.pins, 240),
+        spec: cleanStr(parsed.spec, 260),
+        equiv: cleanStr(parsed.equiv, 260),
+        note: cleanStr(parsed.note, 320),
+      };
       aiCache[code] = obj;
-      store.set('partsAiCache', aiCache);
+      store.set('partsAiCache', { ...aiCache });
       aiOut.innerHTML = renderCard(obj, true);
     } catch (e) {
-      aiOut.innerHTML = `<div class="result" style="font-family:var(--font)"><span class="err">Lỗi tra online: ${esc(e.message)}</span><br><a href="https://www.alldatasheet.com/view.jsp?Searchword=${encodeURIComponent(code)}" target="_blank" rel="noopener">Mở AllDatasheet cho ${esc(code)} →</a></div>`;
+      aiOut.innerHTML = `<div class="result" style="font-family:var(--font)"><span class="err">Lỗi tra online: ${esc(e.message)}</span><br><a href="https://www.alldatasheet.com/view.jsp?Searchword=${encodeURIComponent(code)}" target="_blank" rel="noopener noreferrer">Mở AllDatasheet cho ${esc(code)} →</a></div>`;
     } finally {
       aiBtn.disabled = false;
     }
@@ -1359,7 +1386,8 @@ Tra cứu chính xác linh kiện mã "${code}". Chỉ trả về JSON thuần t
   const render = () => {
     const q = (inp.value || '').trim();
     const ql = q.toLowerCase();
-    const cachedHit = q ? aiCache[q.toUpperCase()] : null;
+    const qUp = q.toUpperCase();
+    const cachedHit = q && Object.hasOwn(aiCache, qUp) ? aiCache[qUp] : null;
     aiOut.innerHTML = cachedHit ? renderCard(cachedHit, true) : '';
     const list = ql
       ? PARTS.filter((p) =>

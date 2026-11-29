@@ -4,6 +4,7 @@ nodejs/
 .npm-cache/
 .agents/
 reports/
+dist/
 coverage/
 test-results/
 package-lock.json

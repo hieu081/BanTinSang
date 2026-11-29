@@ -52,22 +52,26 @@ test('All 4 tabs lazy-load cleanly, render core tools, and support local 2-way s
     false,
   );
 
-  // Verify local /api/sync push + pull roundtrip
-  const syncCode = '0123456789abcdef0123456789abcdef';
+  // Verify local /api/sync push + pull roundtrip via X-Sync-Token header
+  const syncCode = 'a'.repeat(32);
   const pushRes = await page.request.post('/api/sync', {
+    headers: { 'Content-Type': 'application/json', 'X-Sync-Token': syncCode },
     data: {
-      code: syncCode,
       payload: {
-        app: 'mechatronics-morning-hub',
-        data: { logs: [{ id: 't1', text: 'Test', ts: 1 }] },
+        v: 2,
+        alg: 'AES-256-GCM',
+        iv: 'AAAAAAAAAAAAAAAA',
+        ct: 'BBBBBBBBBBBBBBBB',
       },
     },
   });
   expect(pushRes.ok()).toBeTruthy();
-  const pullRes = await page.request.get(`/api/sync?code=${syncCode}`);
+  const pullRes = await page.request.get('/api/sync', {
+    headers: { 'X-Sync-Token': syncCode },
+  });
   expect(pullRes.ok()).toBeTruthy();
   const pulled = await pullRes.json();
-  expect(pulled.payload.data.logs[0].id).toBe('t1');
+  expect(pulled.payload.v).toBe(2);
 
   expect(errors).toEqual([]);
 });

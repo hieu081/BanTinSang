@@ -46,6 +46,7 @@ export default [
       '.agents/**',
       '.playwright-mcp/**',
       'reports/**',
+      'dist/**',
       'test-results/**',
       'coverage/**',
     ],

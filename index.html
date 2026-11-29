@@ -16,22 +16,16 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Mecha Hub" />
     <meta name="format-detection" content="telephone=no" />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: https://translate.google.com; connect-src 'self' https://mecha-hub-api.hieuminh0945.workers.dev https://api.open-meteo.com https://air-quality-api.open-meteo.com https://geocoding-api.open-meteo.com https://api.bigdatacloud.net https://open.er-api.com https://api.github.com https://translate.googleapis.com https://generativelanguage.googleapis.com https://api.groq.com https://api.rss2json.com https://api.allorigins.win https://api.codetabs.com; object-src 'none'; base-uri 'self'; form-action 'self'"
+    />
     <link rel="apple-touch-icon" sizes="180x180" href="icons/icon-180.png" />
     <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
     <link rel="manifest" href="manifest.json" />
     <link rel="stylesheet" href="css/styles.css" />
-    <script>
-      // Áp theme trước khi render để tránh nháy màn hình
-      (function () {
-        try {
-          var s = JSON.parse(localStorage.getItem('mmh:settings') || '{}');
-          var t = s.theme || 'dark';
-          if (t === 'system')
-            t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
-          document.documentElement.setAttribute('data-theme', t);
-        } catch (e) {}
-      })();
-    </script>
+    <script src="js/theme-init.js"></script>
   </head>
   <body>
     <header class="topbar">

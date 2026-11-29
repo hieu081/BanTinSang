@@ -1,8 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { hashSyncCode, mergeSyncPayloads } from '../../js/storage.js';
+import {
+  decryptSyncPayload,
+  encryptSyncPayload,
+  hashSyncCode,
+  mergeSyncPayloads,
+} from '../../js/storage.js';
 import { aqiInfo, dewPoint, humidityLevel, windDir } from '../../js/telemetry.js';
 import { normalizeForViSpeech, pcmBase64ToWavBytes } from '../../js/tts.js';
-import { clip, esc, hash, num, stripHTML, timeAgo } from '../../js/utils.js';
+import { clip, esc, hash, num, safeHttpUrl, stripHTML, timeAgo } from '../../js/utils.js';
 
 describe('utils.js pure helpers', () => {
   it('escapes HTML special characters safely', () => {
@@ -91,37 +96,74 @@ describe('tts.js Vietnamese + English speech & Gemini WAV encoder', () => {
   });
 });
 
-describe('storage.js 2-way Cloud Sync merge & hashing', () => {
-  it('hashes sync passphrase to deterministic SHA-256 hex without leaking plaintext', async () => {
-    const h1 = await hashSyncCode('hieu-mecha-2026');
-    const h2 = await hashSyncCode('hieu-mecha-2026');
+describe('storage.js 2-way Cloud Sync E2EE merge & PBKDF2 hashing', () => {
+  it('derives deterministic 64-hex PBKDF2 sync auth token and rejects weak codes < 12 chars', async () => {
+    const h1 = await hashSyncCode('hieu-mecha-2026-secure');
+    const h2 = await hashSyncCode('hieu-mecha-2026-secure');
     expect(h1).toBe(h2);
     expect(h1).toMatch(/^[a-f0-9]{64}$/);
     expect(h1).not.toContain('hieu');
-    await expect(hashSyncCode('ab')).rejects.toThrow();
+    await expect(hashSyncCode('short-1234')).rejects.toThrow();
   });
 
-  it('merges local and remote logs/repairs/pans without losing entries or local API keys', () => {
+  it('encrypts and decrypts Cloud Sync payloads end-to-end with AES-256-GCM', async () => {
+    const pass = 'strong-passphrase-2026';
+    const sample = { app: 'mechatronics-morning-hub', data: { labLog: [{ id: 'a1', text: 'Test E2EE' }] } };
+    const env = await encryptSyncPayload(sample, pass);
+    expect(env.v).toBe(2);
+    expect(env.alg).toBe('AES-256-GCM');
+    expect(JSON.stringify(env)).not.toContain('Test E2EE');
+    const dec = await decryptSyncPayload(env, pass);
+    expect(dec.data.labLog[0].text).toBe('Test E2EE');
+    await expect(decryptSyncPayload(env, 'wrong-passphrase-9999')).rejects.toThrow();
+  });
+
+  it('merges local and remote labLog/repairs/panWiki without overwriting local keys or workerUrl', () => {
     const local = {
-      logs: [{ id: 'l1', text: 'Mua STM32', ts: 200 }],
-      repairs: [{ id: 'r1', dev: 'Bếp Sunhouse', ts: 100 }],
+      labLog: [{ id: 'l1', text: 'Mua STM32', ts: 200 }],
+      repairs: [{ id: 'r1', device: 'Bếp Sunhouse', ts: 100 }],
       read: ['a', 'b'],
       readStats: { day: '2026-11-30', count: 3, streak: 4 },
-      settings: { geminiKey: 'local-gem', groqKey: 'local-groq', theme: 'dark' },
+      settings: {
+        geminiKey: 'local-gem',
+        groqKey: 'local-groq',
+        workerUrl: 'https://safe.workers.dev',
+        syncCode: 'secret-passphrase-1234',
+        theme: 'dark',
+      },
     };
     const remote = {
-      logs: [{ id: 'l2', text: 'Mua H20R1203', ts: 300 }],
-      repairs: [{ id: 'r1', dev: 'Bếp Sunhouse (đã trả)', ts: 250 }],
+      labLog: [{ id: 'l2', text: 'Mua H20R1203', ts: 300 }],
+      repairs: [{ id: 'r1', device: 'Bếp Sunhouse (đã trả)', ts: 250 }],
       read: ['b', 'c'],
       readStats: { day: '2026-11-30', count: 5, streak: 2 },
-      settings: { geminiKey: '', groqKey: '', theme: 'light' },
+      settings: {
+        geminiKey: '',
+        groqKey: '',
+        workerUrl: 'https://evil.example',
+        theme: 'light',
+      },
     };
     const merged = mergeSyncPayloads(local, remote);
-    expect(merged.logs.map((x) => x.id)).toEqual(['l2', 'l1']);
-    expect(merged.repairs[0].dev).toBe('Bếp Sunhouse (đã trả)');
+    expect(merged.labLog.map((x) => x.id)).toEqual(['l2', 'l1']);
+    expect(merged.repairs[0].device).toBe('Bếp Sunhouse (đã trả)');
     expect(merged.read).toEqual(expect.arrayContaining(['a', 'b', 'c']));
     expect(merged.readStats).toEqual({ day: '2026-11-30', count: 5, streak: 4 });
     expect(merged.settings.geminiKey).toBe('local-gem');
     expect(merged.settings.groqKey).toBe('local-groq');
+    expect(merged.settings.workerUrl).toBe('https://safe.workers.dev');
+    expect(merged.settings.syncCode).toBe('');
+  });
+});
+
+describe('safeHttpUrl scheme guard', () => {
+  it('permits only http/https URLs and blocks javascript/data/file URIs', () => {
+    expect(safeHttpUrl('https://vnexpress.net/rss/so-hoa.rss')).toBe(
+      'https://vnexpress.net/rss/so-hoa.rss',
+    );
+    expect(safeHttpUrl('javascript:alert(1)')).toBe('');
+    expect(safeHttpUrl('JAVASCRIPT:void(0)')).toBe('');
+    expect(safeHttpUrl('data:text/html,<script>alert(1)</script>')).toBe('');
+    expect(safeHttpUrl('file:///etc/passwd')).toBe('');
   });
 });

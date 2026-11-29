@@ -99,8 +99,9 @@ async function resolveLocation() {
   if (s.useGPS) {
     try {
       const pos = await getGPS();
-      const lat = +pos.coords.latitude.toFixed(4);
-      const lon = +pos.coords.longitude.toFixed(4);
+      // Làm tròn 2 chữ số thập phân (~1.1 km) để bảo vệ vị trí chính xác khi gửi API thời tiết
+      const lat = +pos.coords.latitude.toFixed(2);
+      const lon = +pos.coords.longitude.toFixed(2);
       const name = store.get(`geo:${lat.toFixed(2)},${lon.toFixed(2)}`) || 'Vị trí GPS';
       return { lat, lon, name, source: 'gps' };
     } catch (e) {
@@ -242,9 +243,17 @@ function renderWeather(entry, mode) {
   const info = WMO[w.code] || ['Không rõ', '🌡️'];
   const icon = w.isDay === 0 && info[2] ? info[2] : info[1];
   const aq = aqiInfo(w.aqi);
-  const rain = w.rainNow != null ? `${w.rainNow}%` : '—';
+  const rain = w.rainNow != null && Number.isFinite(Number(w.rainNow)) ? `${f0(w.rainNow)}%` : '—';
   const sunStr =
-    w.sunrise && w.sunset ? `🌅 ${w.sunrise.slice(11, 16)} · 🌇 ${w.sunset.slice(11, 16)}` : '';
+    typeof w.sunrise === 'string' && typeof w.sunset === 'string'
+      ? `🌅 ${esc(w.sunrise.slice(11, 16))} · 🌇 ${esc(w.sunset.slice(11, 16))}`
+      : '';
+  const latNum = Number(w.loc?.lat);
+  const lonNum = Number(w.loc?.lon);
+  const coordStr =
+    Number.isFinite(latNum) && Number.isFinite(lonNum)
+      ? `${latNum.toFixed(4)}, ${lonNum.toFixed(4)}`
+      : '—';
   const hourlyHTML =
     Array.isArray(w.hourly) && w.hourly.length
       ? `
@@ -258,8 +267,9 @@ function renderWeather(entry, mode) {
           const si = WMO[slot.code] || ['—', '🌡️'];
           const sico = slot.isDay === 0 && si[2] ? si[2] : si[1];
           const rCls = slot.rain >= 60 ? 'rain-hi' : slot.rain >= 30 ? 'rain-md' : '';
+          const hStr = esc(String(slot.hour ?? '').slice(0, 2));
           return `<div class="wx-h-item${idx === 0 ? ' now' : ''}" role="listitem">
-          <div class="h-lbl">${idx === 0 ? 'Bây giờ' : `${slot.hour}h`}${!slot.isToday && slot.hour === '00' ? ' ⁺¹' : ''}</div>
+          <div class="h-lbl">${idx === 0 ? 'Bây giờ' : `${hStr}h`}${!slot.isToday && slot.hour === '00' ? ' ⁺¹' : ''}</div>
           <div class="h-ico">${sico}</div>
           <div class="h-tmp">${f0(slot.t)}°</div>
           <div class="h-rain ${rCls}">💧${f0(slot.rain)}%</div>
@@ -277,7 +287,7 @@ function renderWeather(entry, mode) {
       <div class="wx-meta">
         <div class="wx-desc">${esc(info[0])}</div>
         <div class="wx-minmax">↓<b>${f0(w.tmin)}°</b> ↑<b>${f0(w.tmax)}°</b> · cảm giác ${f0(w.feels)}°</div>
-        <div class="wx-loc">📍 ${esc(w.loc.name)} <span class="mono">${(+w.loc.lat).toFixed(4)}, ${(+w.loc.lon).toFixed(4)}</span></div>
+        <div class="wx-loc">📍 ${esc(w.loc?.name || '')} <span class="mono">${coordStr}</span></div>
       </div>
     </div>
     <div class="metric-grid">

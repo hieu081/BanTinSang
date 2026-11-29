@@ -1,6 +1,6 @@
 // notes.js — Bookmarks (có tìm kiếm nhanh), Lab Log & Sổ tay BOM tính chi phí đồ án + Copy Markdown
 import { store, getSettings } from './storage.js';
-import { $, $$, esc, timeAgo, fmtDateTime, toast, copyText, num } from './utils.js';
+import { $, $$, esc, safeHttpUrl, timeAgo, fmtDateTime, toast, copyText, num } from './utils.js';
 import { callGemini, hasAIKey } from './feeds.js';
 
 export const BM_TAGS = ['#Nhúng', '#CơKhí', '#ĐồÁn', '#Robotics'];
@@ -113,10 +113,10 @@ export function renderBookmarks() {
                 (b) => `
         <li class="list-item">
           <div class="body">
-            <a class="title" href="${esc(b.link)}" target="_blank" rel="noopener noreferrer">${esc(b.title)}</a>
+            <a class="title" href="${esc(safeHttpUrl(b.link) || '#')}" target="_blank" rel="noopener noreferrer">${esc(b.title)}</a>
             <div class="meta"><span class="tag ${BM_TAG_CLS[b.tag] || ''}">${esc(b.tag)}</span><span>${esc(b.source || '')}</span><span class="mono">${esc(timeAgo(b.savedAt))}</span></div>
           </div>
-          <button class="del-btn" data-bmdel="${b.id}" aria-label="Xóa bookmark">${TRASH}</button>
+          <button class="del-btn" data-bmdel="${esc(b.id)}" aria-label="Xóa bookmark">${TRASH}</button>
         </li>`,
               )
               .join('')}</ul>`
@@ -194,7 +194,10 @@ export function logsToMarkdown(list = getLogs()) {
 
 export function bookmarksToMarkdown(list = getBookmarks()) {
   return `## Bài viết đã lưu — ${new Date().toLocaleDateString('vi-VN')}\n\n${list
-    .map((b) => `- [${b.title.replace(/[[\]]/g, '')}](${b.link}) — ${b.source || ''} ${b.tag}`)
+    .map(
+      (b) =>
+        `- [${String(b.title || '').replace(/[[\]]/g, '')}](${safeHttpUrl(b.link) || '#'}) — ${b.source || ''} ${b.tag}`,
+    )
     .join('\n')}\n`;
 }
 
@@ -250,20 +253,22 @@ export function renderLog() {
         list.length
           ? `<ul class="list" id="log-list">${list
               .map((l) => {
+                const qNum = Number(l.qty);
+                const pNum = Number(l.price);
                 const sub =
-                  l.tag === '#Mua_linh_kiện' && l.price > 0
-                    ? `<span class="tag green mono">${l.qty || 1} × ${Math.round(l.price).toLocaleString('vi-VN')}₫ = ${Math.round((l.qty || 1) * l.price).toLocaleString('vi-VN')}₫</span>`
-                    : l.qty > 1
-                      ? `<span class="tag mono">SL: ${l.qty}</span>`
+                  l.tag === '#Mua_linh_kiện' && Number.isFinite(pNum) && pNum > 0
+                    ? `<span class="tag green mono">${Number.isFinite(qNum) && qNum > 0 ? qNum : 1} × ${Math.round(pNum).toLocaleString('vi-VN')}₫ = ${Math.round((Number.isFinite(qNum) && qNum > 0 ? qNum : 1) * pNum).toLocaleString('vi-VN')}₫</span>`
+                    : Number.isFinite(qNum) && qNum > 1
+                      ? `<span class="tag mono">SL: ${qNum}</span>`
                       : '';
                 return `
-        <li class="list-item${l.done ? ' done' : ''}" data-lid="${l.id}">
-          <button class="check${l.done ? ' on' : ''}" data-ldone="${l.id}" aria-label="${l.done ? 'Bỏ hoàn thành' : 'Đánh dấu hoàn thành'}">${CHECK}</button>
+        <li class="list-item${l.done ? ' done' : ''}" data-lid="${esc(l.id)}">
+          <button class="check${l.done ? ' on' : ''}" data-ldone="${esc(l.id)}" aria-label="${l.done ? 'Bỏ hoàn thành' : 'Đánh dấu hoàn thành'}">${CHECK}</button>
           <div class="body">
             <div class="title">${esc(l.text)}</div>
             <div class="meta"><span class="tag ${LOG_TAG_CLS[l.tag] || ''}">${esc(l.tag)}</span>${sub}<span class="mono">${esc(fmtDateTime(l.ts))}</span></div>
           </div>
-          <button class="del-btn" data-ldel="${l.id}" aria-label="Xóa ghi chú">${TRASH}</button>
+          <button class="del-btn" data-ldel="${esc(l.id)}" aria-label="Xóa ghi chú">${TRASH}</button>
         </li>`;
               })
               .join('')}</ul>`
@@ -359,18 +364,18 @@ export function renderRepairs() {
                     : '<span class="tag">Đã giao</span>';
                 return `
         <li class="list-item${r.delivered ? ' done' : ''}">
-          <button class="check${r.delivered ? ' on' : ''}" data-rdone="${r.id}" aria-label="Đánh dấu đã giao">${CHECK}</button>
+          <button class="check${r.delivered ? ' on' : ''}" data-rdone="${esc(r.id)}" aria-label="Đánh dấu đã giao">${CHECK}</button>
           <div class="body">
             <div class="title">${esc(r.device)}</div>
             ${r.desc ? `<div class="small muted" style="margin-top:2px">${esc(r.desc)}</div>` : ''}
             <div class="meta">
               ${wBadge}
-              ${r.price ? `<span class="tag cyan mono">${Math.round(r.price).toLocaleString('vi-VN')}₫</span>` : ''}
+              ${r.price ? `<span class="tag cyan mono">${Math.round(Number(r.price) || 0).toLocaleString('vi-VN')}₫</span>` : ''}
               <span class="mono">${esc(fmtDateTime(r.ts))}</span>
-              <button class="btn sm ghost" data-rzalo="${r.id}" style="min-height:26px;padding:0 8px;font-size:11.5px">📤 Copy Zalo</button>
+              <button class="btn sm ghost" data-rzalo="${esc(r.id)}" style="min-height:26px;padding:0 8px;font-size:11.5px">📤 Copy Zalo</button>
             </div>
           </div>
-          <button class="del-btn" data-rdel="${r.id}" aria-label="Xóa đơn">${TRASH}</button>
+          <button class="del-btn" data-rdel="${esc(r.id)}" aria-label="Xóa đơn">${TRASH}</button>
         </li>`;
               })
               .join('')}</ul>`
@@ -429,7 +434,7 @@ export function renderPans() {
             <div style="margin-top:4px;font-size:13.5px;color:var(--green)">✓ ${esc(p.fix)}</div>
             <div class="meta"><span class="tag cyan">${esc(p.cat)}</span><span class="mono">${esc(fmtDateTime(p.ts))}</span></div>
           </div>
-          <button class="del-btn" data-pdel="${p.id}" aria-label="Xóa pan">${TRASH}</button>
+          <button class="del-btn" data-pdel="${esc(p.id)}" aria-label="Xóa pan">${TRASH}</button>
         </li>`,
               )
               .join('')}</ul>`
@@ -510,11 +515,15 @@ Chỉ trả về JSON mảng thuần túy, KHÔNG markdown, KHÔNG giải thích
         if (!Array.isArray(arr) || !arr.length)
           throw new Error('Không phân tích được danh sách BOM');
         arr.slice(0, 10).forEach((x) => {
-          if (x?.name)
-            addLog(String(x.name), '#Mua_linh_kiện', {
-              qty: Number(x.qty) || 1,
-              price: Number(x.price) || 0,
+          const itemName = typeof x?.name === 'string' ? x.name.trim().slice(0, 120) : '';
+          const q = Number(x?.qty);
+          const p = Number(x?.price);
+          if (itemName) {
+            addLog(itemName, '#Mua_linh_kiện', {
+              qty: Number.isFinite(q) && q > 0 && q <= 10000 ? q : 1,
+              price: Number.isFinite(p) && p >= 0 && p <= 1e9 ? p : 0,
             });
+          }
         });
         toast(`🤖 Đã thêm ${Math.min(10, arr.length)} linh kiện vào BOM!`);
       } catch (err) {

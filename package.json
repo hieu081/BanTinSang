@@ -10,6 +10,7 @@
     "vitest": "^5.1.2"
   },
   "scripts": {
+    "build:dist": "node scripts/build-dist.mjs",
     "qa:lighthouse": "powershell -NoProfile -File tests/lighthouse.ps1",
     "qa:e2e": "playwright test",
     "qa:unit": "vitest run",
