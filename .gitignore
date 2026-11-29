@@ -10,6 +10,21 @@ Thumbs.db
 .env
 .env.*
 
+# Backend, Worker & internal tooling (giữ cục bộ, không đẩy lên GitHub Pages công khai)
+server.py
+cloudflare/
+scripts/
+tests/
+QA_SETUP.md
+DEPLOY.md
+package.json
+package-lock.json
+eslint.config.mjs
+playwright.config.mjs
+vitest.config.mjs
+.prettierrc
+.prettierignore
+
 # Local tools, runtimes & caches
 node_modules/
 nodejs/
@@ -23,8 +38,7 @@ nodejs/
 .playwright-mcp/
 
 # QA & audit reports
-reports/*
-!reports/.gitkeep
+reports/
 playwright-report/
 test-results/
 coverage/
