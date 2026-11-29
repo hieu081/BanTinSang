@@ -44,48 +44,20 @@ function preloadAudio(url) {
     .catch(() => { blobCache.delete(url); });
 }
 
-/* ---------- Chuẩn hóa phát âm tiếng Việt tự nhiên ---------- */
+/* ---------- Chuẩn hóa nhẹ ký hiệu/đơn vị (GIỮ NGUYÊN từ tiếng Anh chuẩn cho giọng Neural tự phát âm!) ---------- */
 const PRONOUNCE_MAP = [
-  [/\bSTM32\b/gi, 'ét tê mờ ba hai'],
-  [/\bESP32\b/gi, 'e ét pê ba hai'],
-  [/\bESP8266\b/gi, 'e ét pê tám hai sáu sáu'],
-  [/\bROS\s?2\b/gi, 'rốt hai'],
-  [/\bPLC\b/g, 'pê lờ xê'],
-  [/\bFOC\b/g, 'ép ô xê'],
-  [/\bPID\b/g, 'pê i đê'],
-  [/\bBLDC\b/gi, 'bê lờ đê xê'],
-  [/\bPWM\b/g, 'pê vê mờ'],
-  [/\bPCB\b/g, 'pê xê bê'],
-  [/\bMCU\b/g, 'em xê u'],
-  [/\bFPGA\b/g, 'ép pê gờ a'],
-  [/\bRISC-V\b/gi, 'rít năm'],
-  [/\bMOSFET\b/gi, 'mót phét'],
-  [/\bRTOS\b/gi, 'rờ tốt'],
-  [/\bUART\b/gi, 'u a rờ tê'],
-  [/\bI2C\b|I²C/gi, 'i hai xê'],
-  [/\bSPI\b/g, 'ét pê i'],
-  [/\bADC\b/g, 'a đê xê'],
-  [/\bDAC\b/g, 'đê a xê'],
-  [/\bUSB-C\b/gi, 'u ét bê xê'],
-  [/\bUSB\b/g, 'u ét bê'],
-  [/\bWi-Fi\b/gi, 'oai phai'],
-  [/\bAI\b/g, 'ây ai'],
-  [/\bIoT\b/gi, 'ai ô ti'],
-  [/\b3D\b/gi, 'ba đê'],
-  [/\bGitHub\b/gi, 'gít hắp'],
-  [/\bArduino\b/gi, 'a đu i nô'],
-  [/\bRaspberry\s?Pi\b/gi, 'rát be ri pai'],
-  [/\bLiDAR\b/gi, 'lai đa'],
-  [/\bVnExpress\b/gi, 'vê en ích rét'],
-  [/\bPM2\.5\b/gi, 'bụi mịn pê em hai phẩy năm'],
-  [/\bAQI\b/g, 'a quy i'],
-  [/°C/g, ' độ xê'],
-  [/km\/h/gi, ' ki lô mét mỗi giờ'],
+  [/I²C/g, 'I2C'],
+  [/\bPM2\.5\b/gi, 'PM 2,5'],
+  [/°C/g, ' độ C'],
+  [/km\/h/gi, ' ki-lô-mét trên giờ'],
   [/m\/s/gi, ' mét trên giây'],
-  [/kHz/gi, ' ki lô héc'],
-  [/MHz/gi, ' mê ga héc'],
-  [/GHz/gi, ' ghi ga héc'],
-  [/mAh/gi, ' mi li am pe giờ'],
+  [/µF/g, ' micro fara'],
+  [/nF\b/g, ' nano fara'],
+  [/pF\b/g, ' pico fara'],
+  [/mΩ/g, ' mili ôm'],
+  [/kΩ/g, ' ki-lô ôm'],
+  [/MΩ/g, ' mê-ga ôm'],
+  [/Ω/g, ' ôm'],
 ];
 
 export function normalizeForViSpeech(text) {
@@ -93,7 +65,8 @@ export function normalizeForViSpeech(text) {
   s = s.replace(/https?:\/\/\S+/g, '').replace(/[#*_~`<>[\]]/g, ' ');
   for (const [re, rep] of PRONOUNCE_MAP) s = s.replace(re, rep);
   s = s.replace(/\s*[—–|•·]\s*/g, ', ').replace(/\s*\/\s*/g, ', ');
-  s = s.replace(/(\d+)\.(\d+)/g, '$1 phẩy $2');
+  // Chỉ đổi dấu chấm thập phân thành dấu phẩy giữa 2 chữ số (20.8 → 20,8)
+  s = s.replace(/(\d+)\.(\d+)/g, '$1,$2');
   return s.replace(/\s+/g, ' ').trim();
 }
 

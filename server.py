@@ -97,9 +97,12 @@ class HubHandler(SimpleHTTPRequestHandler):
         if parsed.path == "/api/capabilities":
             voices = []
             if HAS_EDGE_TTS:
-                voices.append({"id": "edge:vi-VN-HoaiMyNeural", "label": "★ Hoài My Neural (Nữ — Tự nhiên)"})
-                voices.append({"id": "edge:vi-VN-NamMinhNeural", "label": "★ Nam Minh Neural (Nam — Trầm ấm)"})
-            voices.append({"id": "google:vi", "label": "★ Google Tiếng Việt (Nữ — Chuẩn)"})
+                voices.append({"id": "edge:vi-VN-HoaiMyNeural", "label": "★ Hoài My Neural (Nữ VN — Tự nhiên)"})
+                voices.append({"id": "edge:en-US-AndrewMultilingualNeural", "label": "★ Andrew Neural (Nam — Song ngữ Việt/Anh)"})
+                voices.append({"id": "edge:en-US-AvaMultilingualNeural", "label": "★ Ava Neural (Nữ — Song ngữ Việt/Anh)"})
+                voices.append({"id": "edge:en-US-BrianMultilingualNeural", "label": "★ Brian Neural (Nam — Phát thanh viên)"})
+                voices.append({"id": "edge:en-US-EmmaMultilingualNeural", "label": "★ Emma Neural (Nữ — Dịu dàng, rõ chữ)"})
+            voices.append({"id": "google:vi", "label": "★ Google Tiếng Việt (Dự phòng)"})
             return self._send_json({"rssProxy": True, "articleProxy": True, "cloudVoices": voices})
 
         if parsed.path == "/api/article":
@@ -162,7 +165,10 @@ class HubHandler(SimpleHTTPRequestHandler):
                 try:
                     if voice.startswith("edge:") and HAS_EDGE_TTS:
                         vname = voice.split(":", 1)[1]
-                        cached = asyncio.run(synth_edge_tts(text, vname, rate_pct))
+                        try:
+                            cached = asyncio.run(synth_edge_tts(text, vname, rate_pct))
+                        except Exception:
+                            cached = synth_google_tts(text)
                     else:
                         cached = synth_google_tts(text)
                     with TTS_LOCK:

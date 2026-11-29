@@ -132,9 +132,9 @@ export function render() {
       <p class="hint">Gọi thẳng endpoint chính thức <code class="mono">gemini-2.5-flash</code>. Không nhập key mọi tính năng khác vẫn chạy bình thường.</p>
     </div>
 
-    <!-- Groq AI (Dự phòng siêu nhanh miễn phí) -->
+    <!-- Groq AI (Ưu tiên siêu tốc < 1 giây — Miễn phí) -->
     <div class="card settings-group">
-      <div class="card-head"><div class="card-title">⚡ Groq AI (Dự phòng siêu nhanh)</div><span class="tag ${s.groqKey ? 'green' : ''}">${s.groqKey ? 'Đã cấu hình' : 'Chưa nhập'}</span></div>
+      <div class="card-head"><div class="card-title">⚡ Groq AI (Siêu tốc &lt; 1 giây)</div><span class="tag ${s.groqKey ? 'green' : ''}">${s.groqKey ? 'Đã cấu hình' : 'Chưa nhập'}</span></div>
       <div class="row">
         <label class="field"><span>Groq API Key (lưu cục bộ trên máy bạn)</span>
           <input class="input mono" id="set-groqkey" type="password" value="${esc(s.groqKey || '')}" placeholder="gsk_…">
@@ -145,7 +145,13 @@ export function render() {
         <button class="btn sm primary" id="set-groqkey-save">Lưu Groq Key</button>
         <button class="btn sm danger" id="set-groqkey-del" ${s.groqKey ? '' : 'disabled'}>Xóa Key</button>
       </div>
-      <p class="hint">Tự động chạy dự phòng (<code class="mono">Llama-3.3-70B</code> / <code class="mono">Llama-4-Scout</code>) trong ~1 giây hễ Gemini Free Tier bị nghẽn <code class="mono">high demand</code>.</p>
+      <label class="field" style="margin-top:10px"><span>Thứ tự ưu tiên AI</span>
+        <div class="seg" id="set-aiprio">
+          <button type="button" data-aiprio="groq" class="${(s.aiPriority || 'groq') === 'groq' ? 'active' : ''}">⚡ Groq trước (&lt; 1s)</button>
+          <button type="button" data-aiprio="gemini" class="${s.aiPriority === 'gemini' ? 'active' : ''}">✨ Gemini trước</button>
+        </div>
+      </label>
+      <p class="hint">Để <b>Groq trước</b> để mọi tính năng AI (Chẩn đoán, Podcast, Đọc hộ, Tra linh kiện) phản hồi ngay trong ~1 giây không phải chờ Google.</p>
     </div>
 
     <!-- Giao diện -->
@@ -347,6 +353,12 @@ export function init() {
       saveSettings({ groqKey: '' });
       toast('Đã xóa Groq API Key');
       render();
+      return;
+    }
+    if (btn.dataset.aiprio) {
+      saveSettings({ aiPriority: btn.dataset.aiprio });
+      $$('#set-aiprio button').forEach((b) => b.classList.toggle('active', b === btn));
+      toast(btn.dataset.aiprio === 'groq' ? '⚡ Ưu tiên Groq siêu tốc (< 1s)' : '✨ Ưu tiên Gemini trước');
       return;
     }
     if (btn.dataset.th) {

@@ -571,9 +571,9 @@ async function tryGeminiModel(model, cleanKey, prompt, inlineImage = null) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       contents: [{ role: 'user', parts }],
-      generationConfig: { temperature: 0.3, maxOutputTokens: 1200 },
+      generationConfig: { temperature: 0.3, maxOutputTokens: 1000 },
     }),
-  }, 18000);
+  }, 10000);
   const j = await r.json().catch(() => ({}));
   if (!r.ok) {
     const msg = j.error?.message || `HTTP ${r.status}`;
@@ -633,9 +633,9 @@ async function callGroq(groqKey, prompt, inlineImage = null) {
           model,
           messages: [{ role: 'user', content }],
           temperature: 0.3,
-          max_tokens: 1400,
+          max_tokens: 1150,
         }),
-      }, 25000);
+      }, 12000);
       const j = await r.json().catch(() => ({}));
       if (!r.ok) {
         const msg = j.error?.message || `HTTP ${r.status}`;
@@ -655,7 +655,9 @@ async function callGroq(groqKey, prompt, inlineImage = null) {
 }
 
 async function runGeminiChain(cleanKey, prompt, inlineImage, preferredList) {
-  const groqKey = (getSettings().groqKey || '').trim();
+  const s = getSettings();
+  const groqKey = (s.groqKey || '').trim();
+  const groqFirst = (s.aiPriority || 'groq') === 'groq';
   const tried = new Set();
   const busyModels = [];
   const errors = [];
@@ -676,19 +678,8 @@ async function runGeminiChain(cleanKey, prompt, inlineImage, preferredList) {
     return null;
   };
 
-  // Nếu chỉ có Groq Key (chưa nhập Gemini Key) → chạy thẳng Groq siêu nhanh
-  if (!cleanKey && groqKey) {
-    return callGroq(groqKey, prompt, inlineImage);
-  }
-
-  // Lượt 1: Thử các model Flash mạnh nhất trên Gemini
-  if (cleanKey) {
-    const r1 = await runList(groqKey ? preferredList.slice(0, 2) : preferredList);
-    if (r1) return r1;
-  }
-
-  // Lượt 2 (ƯU TIÊN DỰ PHÒNG): Nếu đã nhập Groq Key, chuyển ngay sang Groq phản hồi < 1 giây!
-  if (groqKey) {
+  // CHẾ ĐỘ SIÊU TỐC: Nếu đã nhập Groq Key và chọn ưu tiên Groq (mặc định) → gọi thẳng Groq NGAY (< 1 giây), không chờ Gemini!
+  if (groqKey && (groqFirst || !cleanKey)) {
     try {
       return await callGroq(groqKey, prompt, inlineImage);
     } catch (ge) {
@@ -696,25 +687,34 @@ async function runGeminiChain(cleanKey, prompt, inlineImage, preferredList) {
     }
   }
 
-  // Lượt 3: Fallback sang Gemma + các model Flash còn lại trên Gemini
+  // Nếu chọn Gemini trước (hoặc Groq vừa lỗi): gọi Gemini nhanh (timeout 10s)
+  if (cleanKey) {
+    const r1 = await runList(groqKey && !groqFirst ? preferredList.slice(0, 1) : preferredList.slice(0, 2));
+    if (r1) return r1;
+  }
+
+  // Dự phòng sang Groq nếu lúc đầu gọi Gemini trước
+  if (groqKey && !groqFirst) {
+    try {
+      return await callGroq(groqKey, prompt, inlineImage);
+    } catch (ge) {
+      errors.push(`Groq: ${ge.message}`);
+    }
+  }
+
+  // Fallback cuối: các model Flash còn lại + Gemma trên Gemini
   if (cleanKey) {
     const rRest = await runList(preferredList);
     if (rRest) return rRest;
     const gemmaModels = inlineImage ? [] : await discoverModels(cleanKey, /^gemma-/i);
-    const otherFlash = await discoverModels(cleanKey, /flash/i);
-    const r2 = await runList([...gemmaModels.slice(0, 3), ...otherFlash.slice(0, 3)]);
+    const r2 = await runList(gemmaModels.slice(0, 2));
     if (r2) return r2;
   }
 
   if (busyModels.length) {
-    await new Promise((res) => setTimeout(res, 1500));
-    try {
-      const text = await tryGeminiModel(busyModels[0], cleanKey, prompt, inlineImage);
-      return { text, model: busyModels[0] };
-    } catch (_) { /* rơi xuống báo lỗi gọn */ }
-    throw new Error(`Máy chủ miễn phí Google đang quá tải (${busyModels.slice(0, 2).join(', ')}). Hãy dán thêm Groq Key trong Cài đặt để chạy tức thì!`);
+    throw new Error(`Máy chủ miễn phí Google đang quá tải (${busyModels[0]}). Hãy nhập Groq Key trong Cài đặt để phản hồi < 1 giây!`);
   }
-  throw new Error(errors.slice(0, 2).join(' | ') || 'Chưa cấu hình API Key AI (Gemini hoặc Groq)');
+  throw new Error(errors.slice(0, 2).join(' | ') || 'Chưa cấu hình API Key AI (Groq hoặc Gemini)');
 }
 
 export async function callGemini(key, prompt, inlineImage = null) {
@@ -760,7 +760,7 @@ async function aiSummarize() {
   const box = $('#ai-box');
   btn.disabled = true;
   box.hidden = false;
-  box.innerHTML = '<div class="card-title">✨ Gemini đang dịch & tóm tắt…</div><div class="skel skel-line"></div><div class="skel skel-line" style="width:85%"></div><div class="skel skel-line" style="width:70%"></div>';
+  box.innerHTML = '<div class="card-title">✨ AI đang dịch & tóm tắt…</div><div class="skel skel-line"></div><div class="skel skel-line" style="width:85%"></div><div class="skel skel-line" style="width:70%"></div>';
   const kw = getSettings().radar;
   const top = sorted(items).slice(0, 25)
     .map((it, i) => `${i + 1}. [${it.source}] ${it.title}${it.desc ? ` — ${clip(it.desc, 180)}` : ''}`).join('\n');

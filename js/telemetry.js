@@ -306,12 +306,12 @@ export function speech() {
       peakRainText = ` Lưu ý mưa cao nhất khoảng ${peak.rain} phần trăm vào lúc ${Number(peak.hour)} giờ.`;
     }
   }
-  const seg1 = `Thời tiết tại ${w.loc.name} lúc này ${desc}, nhiệt độ khoảng ${Math.round(w.t)} độ xê. Cả ngày dao động từ ${Math.round(w.tmin)} đến ${Math.round(w.tmax)} độ, khả năng mưa ${Math.round(w.rainMax ?? 0)} phần trăm, gió hướng ${windDir(w.windDeg ?? 0)}, ${Math.round(w.wind)} ki lô mét mỗi giờ.${peakRainText}`;
+  const seg1 = `Thời tiết tại ${w.loc.name} lúc này ${desc}, nhiệt độ khoảng ${Math.round(w.t)} độ C. Cả ngày dao động từ ${Math.round(w.tmin)} đến ${Math.round(w.tmax)} độ, khả năng mưa ${Math.round(w.rainMax ?? 0)}%, gió hướng ${windDir(w.windDeg ?? 0)}, ${Math.round(w.wind)} km/h.${peakRainText}`;
   const aqiText = w.aqi != null
-    ? ` Chỉ số chất lượng không khí A Q I ở mức ${Math.round(w.aqi)}, đánh giá ${aqiInfo(w.aqi).label.replace(/\(.*\)/, '').trim().toLowerCase()}.`
+    ? ` Chỉ số chất lượng không khí AQI ở mức ${Math.round(w.aqi)}, đánh giá ${aqiInfo(w.aqi).label.replace(/\(.*\)/, '').trim().toLowerCase()}.`
     : '';
-  const humClean = h.title.replace(/&/g, 'và').replace(/\//g, ' và ').replace(/—/g, ', ').replace(/3D/g, 'ba đê');
-  const seg2 = `Về môi trường phòng mạch: độ ẩm tương đối ${Math.round(w.rh)} phần trăm, điểm sương ${Math.round(w.dew)} độ xê. ${humClean}.${aqiText}`;
+  const humClean = h.title.replace(/&/g, 'và').replace(/\//g, ' và ').replace(/—/g, ', ');
+  const seg2 = `Về môi trường phòng mạch: độ ẩm tương đối ${Math.round(w.rh)}%, điểm sương ${Math.round(w.dew)} độ C. ${humClean}.${aqiText}`;
   return [
     { text: seg1, sel: '#wx-card' },
     { text: seg2, sel: '#hum-card' },
