@@ -1,19 +1,37 @@
 // telemetry.js — Thời tiết (Open-Meteo), AQI, cảnh báo ẩm linh kiện/in 3D, tỷ giá USD/CNY
 import { store, cacheGet, cacheSet, isFresh, getSettings, sync } from './storage.js';
-import { $, $$, esc, fetchJSON, fmtClock, timeAgo, num } from './utils.js';
+import { $, esc, fetchJSON, timeAgo } from './utils.js';
 
 /* ---------- Bảng mã WMO → tiếng Việt ---------- */
 export const WMO = {
-  0: ['Trời quang', '☀️', '🌙'], 1: ['Ít mây', '🌤️', '🌙'], 2: ['Mây rải rác', '⛅', '☁️'], 3: ['Nhiều mây, u ám', '☁️', '☁️'],
-  45: ['Sương mù', '🌫️'], 48: ['Sương mù đóng băng', '🌫️'],
-  51: ['Mưa phùn nhẹ', '🌦️'], 53: ['Mưa phùn', '🌦️'], 55: ['Mưa phùn dày', '🌧️'],
-  56: ['Mưa phùn lạnh buốt', '🌧️'], 57: ['Mưa phùn băng giá', '🌧️'],
-  61: ['Mưa nhỏ', '🌦️'], 63: ['Mưa vừa', '🌧️'], 65: ['Mưa to', '🌧️'],
-  66: ['Mưa lạnh nhẹ', '🌧️'], 67: ['Mưa lạnh nặng hạt', '🌧️'],
-  71: ['Tuyết nhẹ', '🌨️'], 73: ['Tuyết vừa', '🌨️'], 75: ['Tuyết dày', '❄️'], 77: ['Hạt tuyết', '🌨️'],
-  80: ['Mưa rào nhẹ', '🌦️'], 81: ['Mưa rào', '🌧️'], 82: ['Mưa rào rất to', '⛈️'],
-  85: ['Mưa tuyết nhẹ', '🌨️'], 86: ['Mưa tuyết to', '🌨️'],
-  95: ['Dông', '⛈️'], 96: ['Dông kèm mưa đá nhẹ', '⛈️'], 99: ['Dông kèm mưa đá lớn', '⛈️'],
+  0: ['Trời quang', '☀️', '🌙'],
+  1: ['Ít mây', '🌤️', '🌙'],
+  2: ['Mây rải rác', '⛅', '☁️'],
+  3: ['Nhiều mây, u ám', '☁️', '☁️'],
+  45: ['Sương mù', '🌫️'],
+  48: ['Sương mù đóng băng', '🌫️'],
+  51: ['Mưa phùn nhẹ', '🌦️'],
+  53: ['Mưa phùn', '🌦️'],
+  55: ['Mưa phùn dày', '🌧️'],
+  56: ['Mưa phùn lạnh buốt', '🌧️'],
+  57: ['Mưa phùn băng giá', '🌧️'],
+  61: ['Mưa nhỏ', '🌦️'],
+  63: ['Mưa vừa', '🌧️'],
+  65: ['Mưa to', '🌧️'],
+  66: ['Mưa lạnh nhẹ', '🌧️'],
+  67: ['Mưa lạnh nặng hạt', '🌧️'],
+  71: ['Tuyết nhẹ', '🌨️'],
+  73: ['Tuyết vừa', '🌨️'],
+  75: ['Tuyết dày', '❄️'],
+  77: ['Hạt tuyết', '🌨️'],
+  80: ['Mưa rào nhẹ', '🌦️'],
+  81: ['Mưa rào', '🌧️'],
+  82: ['Mưa rào rất to', '⛈️'],
+  85: ['Mưa tuyết nhẹ', '🌨️'],
+  86: ['Mưa tuyết to', '🌨️'],
+  95: ['Dông', '⛈️'],
+  96: ['Dông kèm mưa đá nhẹ', '⛈️'],
+  99: ['Dông kèm mưa đá lớn', '⛈️'],
 };
 const DIRS = ['Bắc', 'Đông Bắc', 'Đông', 'Đông Nam', 'Nam', 'Tây Nam', 'Tây', 'Tây Bắc'];
 const DIRS_SHORT = ['B', 'ĐB', 'Đ', 'ĐN', 'N', 'TN', 'T', 'TB'];
@@ -22,24 +40,34 @@ export const windDir = (deg) => DIRS[dirIdx(deg)];
 
 /** Điểm sương — công thức Magnus (fallback khi API không trả dew_point_2m) */
 export function dewPoint(t, rh) {
-  const a = 17.62, b = 243.12;
+  const a = 17.62,
+    b = 243.12;
   const g = Math.log(rh / 100) + (a * t) / (b + t);
   return (b * g) / (a - g);
 }
 
 /** Đèn báo bảo quản phần cứng & nhựa in 3D */
 export function humidityLevel(rh) {
-  if (rh == null || Number.isNaN(rh)) return { level: 'unknown', led: '', title: 'Chưa có dữ liệu độ ẩm', sub: '' };
-  if (rh < 60) return {
-    level: 'ok', led: 'ok', title: 'Môi trường ổn định cho mạch & sợi in 3D',
-    sub: 'Độ ẩm thấp: an toàn để hàn, nạp mạch và in PLA/PETG/TPU trực tiếp.',
-  };
-  if (rh <= 75) return {
-    level: 'warn', led: 'warn', title: 'Độ ẩm trung bình — đóng kín hộp nhựa PLA/PETG',
-    sub: 'Cất cuộn nhựa vào hộp kín có gói hút ẩm silica; hạn chế để bo mạch trần ngoài không khí.',
-  };
+  if (rh == null || Number.isNaN(rh))
+    return { level: 'unknown', led: '', title: 'Chưa có dữ liệu độ ẩm', sub: '' };
+  if (rh < 60)
+    return {
+      level: 'ok',
+      led: 'ok',
+      title: 'Môi trường ổn định cho mạch & sợi in 3D',
+      sub: 'Độ ẩm thấp: an toàn để hàn, nạp mạch và in PLA/PETG/TPU trực tiếp.',
+    };
+  if (rh <= 75)
+    return {
+      level: 'warn',
+      led: 'warn',
+      title: 'Độ ẩm trung bình — đóng kín hộp nhựa PLA/PETG',
+      sub: 'Cất cuộn nhựa vào hộp kín có gói hút ẩm silica; hạn chế để bo mạch trần ngoài không khí.',
+    };
   return {
-    level: 'danger', led: 'danger', title: 'Cảnh báo ẩm cao — bật tủ chống ẩm bo mạch & sấy nhựa in 3D',
+    level: 'danger',
+    led: 'danger',
+    title: 'Cảnh báo ẩm cao — bật tủ chống ẩm bo mạch & sấy nhựa in 3D',
     sub: 'Sấy PLA ~45–50°C, PETG ~65°C, Nylon/TPU 70°C trong 4–6 giờ. Linh kiện MSL nhạy ẩm cần nướng trước khi hàn reflow.',
   };
 }
@@ -59,7 +87,9 @@ function getGPS() {
   return new Promise((resolve, reject) => {
     if (!('geolocation' in navigator)) return reject(new Error('Không hỗ trợ GPS'));
     navigator.geolocation.getCurrentPosition(resolve, reject, {
-      enableHighAccuracy: false, timeout: 8000, maximumAge: 15 * 60 * 1000,
+      enableHighAccuracy: false,
+      timeout: 8000,
+      maximumAge: 15 * 60 * 1000,
     });
   });
 }
@@ -86,24 +116,36 @@ async function reverseName(lat, lon) {
   if (cached) return cached;
   try {
     const j = await fetchJSON(
-      `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=vi`, {}, 6000);
+      `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=vi`,
+      {},
+      6000,
+    );
     const name = j.city || j.locality || j.principalSubdivision;
-    if (name) { store.set(key, name); return name; }
-  } catch (_) { /* tên vị trí không bắt buộc */ }
+    if (name) {
+      store.set(key, name);
+      return name;
+    }
+  } catch (_) {
+    /* tên vị trí không bắt buộc */
+  }
   return null;
 }
 
 /* ---------- API ---------- */
 export async function fetchWeather(loc) {
   const q = `latitude=${loc.lat}&longitude=${loc.lon}&timezone=auto`;
-  const fUrl = `https://api.open-meteo.com/v1/forecast?${q}`
-    + '&current=temperature_2m,relative_humidity_2m,dew_point_2m,apparent_temperature,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,precipitation,is_day'
-    + '&hourly=temperature_2m,relative_humidity_2m,precipitation_probability,weather_code,wind_speed_10m,is_day'
-    + '&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,uv_index_max,sunrise,sunset,weather_code'
-    + '&forecast_days=2&wind_speed_unit=kmh';
+  const fUrl =
+    `https://api.open-meteo.com/v1/forecast?${q}` +
+    '&current=temperature_2m,relative_humidity_2m,dew_point_2m,apparent_temperature,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,precipitation,is_day' +
+    '&hourly=temperature_2m,relative_humidity_2m,precipitation_probability,weather_code,wind_speed_10m,is_day' +
+    '&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,uv_index_max,sunrise,sunset,weather_code' +
+    '&forecast_days=2&wind_speed_unit=kmh';
   const aUrl = `https://air-quality-api.open-meteo.com/v1/air-quality?${q}&current=pm2_5,pm10,us_aqi`;
 
-  const [fr, ar] = await Promise.allSettled([fetchJSON(fUrl, {}, 12000), fetchJSON(aUrl, {}, 12000)]);
+  const [fr, ar] = await Promise.allSettled([
+    fetchJSON(fUrl, {}, 12000),
+    fetchJSON(aUrl, {}, 12000),
+  ]);
   if (fr.status !== 'fulfilled') throw fr.reason;
   const f = fr.value;
   const c = f.current || {};
@@ -139,26 +181,45 @@ export async function fetchWeather(loc) {
   if (ar.status !== 'fulfilled') console.warn('[telemetry] AQI lỗi:', ar.reason?.message);
   return {
     loc,
-    t: c.temperature_2m, feels: c.apparent_temperature, rh: c.relative_humidity_2m,
+    t: c.temperature_2m,
+    feels: c.apparent_temperature,
+    rh: c.relative_humidity_2m,
     dew: c.dew_point_2m ?? dewPoint(c.temperature_2m, c.relative_humidity_2m),
-    code: c.weather_code, isDay: c.is_day, wind: c.wind_speed_10m, windDeg: c.wind_direction_10m, gust: c.wind_gusts_10m,
+    code: c.weather_code,
+    isDay: c.is_day,
+    wind: c.wind_speed_10m,
+    windDeg: c.wind_direction_10m,
+    gust: c.wind_gusts_10m,
     precip: c.precipitation,
-    tmin: d.temperature_2m_min?.[0], tmax: d.temperature_2m_max?.[0],
-    rainMax: d.precipitation_probability_max?.[0], rainNow,
-    uv: d.uv_index_max?.[0], sunrise: d.sunrise?.[0], sunset: d.sunset?.[0],
-    tomorrow: d.temperature_2m_min?.[1] != null ? {
-      tmin: d.temperature_2m_min[1], tmax: d.temperature_2m_max[1],
-      rainMax: d.precipitation_probability_max?.[1], code: d.weather_code?.[1],
-    } : null,
+    tmin: d.temperature_2m_min?.[0],
+    tmax: d.temperature_2m_max?.[0],
+    rainMax: d.precipitation_probability_max?.[0],
+    rainNow,
+    uv: d.uv_index_max?.[0],
+    sunrise: d.sunrise?.[0],
+    sunset: d.sunset?.[0],
+    tomorrow:
+      d.temperature_2m_min?.[1] != null
+        ? {
+            tmin: d.temperature_2m_min[1],
+            tmax: d.temperature_2m_max[1],
+            rainMax: d.precipitation_probability_max?.[1],
+            code: d.weather_code?.[1],
+          }
+        : null,
     hourly,
-    pm25: aq.pm2_5 ?? null, pm10: aq.pm10 ?? null, aqi: aq.us_aqi ?? null,
-    obsTime: c.time, tz: f.timezone_abbreviation,
+    pm25: aq.pm2_5 ?? null,
+    pm10: aq.pm10 ?? null,
+    aqi: aq.us_aqi ?? null,
+    obsTime: c.time,
+    tz: f.timezone_abbreviation,
   };
 }
 
 export async function fetchFX() {
   const j = await fetchJSON('https://open.er-api.com/v6/latest/USD', {}, 12000);
-  if (j.result !== 'success' || !j.rates?.VND || !j.rates?.CNY) throw new Error(j['error-type'] || 'Dữ liệu tỷ giá lỗi');
+  if (j.result !== 'success' || !j.rates?.VND || !j.rates?.CNY)
+    throw new Error(j['error-type'] || 'Dữ liệu tỷ giá lỗi');
   return {
     usd: j.rates.VND,
     cny: j.rates.VND / j.rates.CNY,
@@ -173,7 +234,8 @@ const f0 = (v) => (v == null || Number.isNaN(v) ? '—' : Math.round(v).toString
 function renderWeather(entry, mode) {
   const body = $('#wx-body');
   if (!entry) {
-    if (mode === 'error') body.innerHTML = `<div class="empty"><span class="big">📡</span>Không lấy được dữ liệu thời tiết. Kiểm tra kết nối mạng rồi bấm ↻.</div>`;
+    if (mode === 'error')
+      body.innerHTML = `<div class="empty"><span class="big">📡</span>Không lấy được dữ liệu thời tiết. Kiểm tra kết nối mạng rồi bấm ↻.</div>`;
     return;
   }
   const w = entry.data;
@@ -181,26 +243,32 @@ function renderWeather(entry, mode) {
   const icon = w.isDay === 0 && info[2] ? info[2] : info[1];
   const aq = aqiInfo(w.aqi);
   const rain = w.rainNow != null ? `${w.rainNow}%` : '—';
-  const sunStr = w.sunrise && w.sunset ? `🌅 ${w.sunrise.slice(11, 16)} · 🌇 ${w.sunset.slice(11, 16)}` : '';
-  const hourlyHTML = Array.isArray(w.hourly) && w.hourly.length ? `
+  const sunStr =
+    w.sunrise && w.sunset ? `🌅 ${w.sunrise.slice(11, 16)} · 🌇 ${w.sunset.slice(11, 16)}` : '';
+  const hourlyHTML =
+    Array.isArray(w.hourly) && w.hourly.length
+      ? `
     <div class="wx-hourly-head">
       <span>⏱ Dự báo 24 giờ tới (vuốt ngang)</span>
       ${w.tomorrow ? `<span class="mono">Mai: ${f0(w.tomorrow.tmin)}°–${f0(w.tomorrow.tmax)}° · 💧${f0(w.tomorrow.rainMax)}%</span>` : ''}
     </div>
-    <div class="wx-hourly" role="list" aria-label="Dự báo thời tiết 24 giờ">
-      ${w.hourly.map((slot, idx) => {
-        const si = WMO[slot.code] || ['—', '🌡️'];
-        const sico = slot.isDay === 0 && si[2] ? si[2] : si[1];
-        const rCls = slot.rain >= 60 ? 'rain-hi' : slot.rain >= 30 ? 'rain-md' : '';
-        return `<div class="wx-h-item${idx === 0 ? ' now' : ''}" role="listitem">
+    <div class="wx-hourly" role="list" tabindex="0" aria-label="Dự báo thời tiết 24 giờ">
+      ${w.hourly
+        .map((slot, idx) => {
+          const si = WMO[slot.code] || ['—', '🌡️'];
+          const sico = slot.isDay === 0 && si[2] ? si[2] : si[1];
+          const rCls = slot.rain >= 60 ? 'rain-hi' : slot.rain >= 30 ? 'rain-md' : '';
+          return `<div class="wx-h-item${idx === 0 ? ' now' : ''}" role="listitem">
           <div class="h-lbl">${idx === 0 ? 'Bây giờ' : `${slot.hour}h`}${!slot.isToday && slot.hour === '00' ? ' ⁺¹' : ''}</div>
           <div class="h-ico">${sico}</div>
           <div class="h-tmp">${f0(slot.t)}°</div>
           <div class="h-rain ${rCls}">💧${f0(slot.rain)}%</div>
           <div class="h-rh">${f0(slot.rh)}%</div>
         </div>`;
-      }).join('')}
-    </div>` : '';
+        })
+        .join('')}
+    </div>`
+      : '';
 
   body.innerHTML = `
     <div class="wx-head">
@@ -235,9 +303,10 @@ function renderHumidity(w) {
   card.classList.remove('alert-ok', 'alert-warn', 'alert-danger');
   if (h.level !== 'unknown') card.classList.add(`alert-${h.level}`);
   const margin = w.t - w.dew;
-  const condensation = margin < 3
-    ? '<div class="alert-sub" style="color:var(--red)">⚠ Nhiệt độ sát điểm sương (&lt; 3°C): nguy cơ đọng sương lên bo mạch khi mang thiết bị lạnh vào phòng.</div>'
-    : '';
+  const condensation =
+    margin < 3
+      ? '<div class="alert-sub" style="color:var(--red)">⚠ Nhiệt độ sát điểm sương (&lt; 3°C): nguy cơ đọng sương lên bo mạch khi mang thiết bị lạnh vào phòng.</div>'
+      : '';
   $('#hum-body').innerHTML = `
     <div class="alert-box">
       <i class="led big ${h.led}"></i>
@@ -247,7 +316,7 @@ function renderHumidity(w) {
         ${condensation}
       </div>
     </div>
-    <div class="hum-bar" aria-label="Độ ẩm ${f0(w.rh)}%"><i style="left:${Math.min(100, Math.max(0, w.rh))}%"></i></div>
+    <div class="hum-bar" role="meter" aria-label="Độ ẩm không khí" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${f0(w.rh)}"><i style="left:${Math.min(100, Math.max(0, w.rh))}%"></i></div>
     <div class="hum-scale"><span>0%</span><span>60%</span><span>75%</span><span>100%</span></div>
     <div class="card-foot"><span>RH <b class="mono">${f0(w.rh)}%</b> · Điểm sương <b class="mono">${f1(w.dew)}°C</b></span><span class="mono">ngưỡng 60 / 75%</span></div>`;
 }
@@ -261,7 +330,9 @@ async function updateWeather() {
     const loc = await resolveLocation();
     const [data, name] = await Promise.all([
       fetchWeather(loc),
-      loc.source === 'gps' && loc.name === 'Vị trí GPS' ? reverseName(loc.lat, loc.lon) : Promise.resolve(null),
+      loc.source === 'gps' && loc.name === 'Vị trí GPS'
+        ? reverseName(loc.lat, loc.lon)
+        : Promise.resolve(null),
     ]);
     if (name) data.loc.name = name;
     cacheSet('weather', data);
@@ -283,7 +354,9 @@ export function refresh(force = false) {
     if (force || missingHourly || !isFresh(cached, 10 * 60e3)) {
       await updateWeather();
     }
-  })().finally(() => { inflight = null; });
+  })().finally(() => {
+    inflight = null;
+  });
   return inflight;
 }
 
@@ -301,15 +374,21 @@ export function speech() {
   const h = humidityLevel(w.rh);
   let peakRainText = '';
   if (Array.isArray(w.hourly) && w.hourly.length) {
-    const peak = w.hourly.slice(0, 14).reduce((best, s) => (s.rain > (best?.rain ?? -1) ? s : best), null);
+    const peak = w.hourly
+      .slice(0, 14)
+      .reduce((best, s) => (s.rain > (best?.rain ?? -1) ? s : best), null);
     if (peak && peak.rain >= 40) {
       peakRainText = ` Lưu ý mưa cao nhất khoảng ${peak.rain} phần trăm vào lúc ${Number(peak.hour)} giờ.`;
     }
   }
   const seg1 = `Thời tiết tại ${w.loc.name} lúc này ${desc}, nhiệt độ khoảng ${Math.round(w.t)} độ C. Cả ngày dao động từ ${Math.round(w.tmin)} đến ${Math.round(w.tmax)} độ, khả năng mưa ${Math.round(w.rainMax ?? 0)}%, gió hướng ${windDir(w.windDeg ?? 0)}, ${Math.round(w.wind)} km/h.${peakRainText}`;
-  const aqiText = w.aqi != null
-    ? ` Chỉ số chất lượng không khí AQI ở mức ${Math.round(w.aqi)}, đánh giá ${aqiInfo(w.aqi).label.replace(/\(.*\)/, '').trim().toLowerCase()}.`
-    : '';
+  const aqiText =
+    w.aqi != null
+      ? ` Chỉ số chất lượng không khí AQI ở mức ${Math.round(w.aqi)}, đánh giá ${aqiInfo(w.aqi)
+          .label.replace(/\(.*\)/, '')
+          .trim()
+          .toLowerCase()}.`
+      : '';
   const humClean = h.title.replace(/&/g, 'và').replace(/\//g, ' và ').replace(/—/g, ', ');
   const seg2 = `Về môi trường phòng mạch: độ ẩm tương đối ${Math.round(w.rh)}%, điểm sương ${Math.round(w.dew)} độ C. ${humClean}.${aqiText}`;
   return [
@@ -321,9 +400,14 @@ export function speech() {
 /** Tìm kiếm địa danh (cho Cài đặt) — Open-Meteo Geocoding, miễn phí */
 export async function searchPlace(name) {
   const j = await fetchJSON(
-    `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(name)}&count=6&language=vi&format=json`, {}, 10000);
+    `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(name)}&count=6&language=vi&format=json`,
+    {},
+    10000,
+  );
   return (j.results || []).map((r) => ({
-    name: r.name, lat: +r.latitude.toFixed(4), lon: +r.longitude.toFixed(4),
+    name: r.name,
+    lat: +r.latitude.toFixed(4),
+    lon: +r.longitude.toFixed(4),
     admin: [r.admin1, r.country].filter(Boolean).join(', '),
   }));
 }

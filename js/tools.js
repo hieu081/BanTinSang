@@ -15,18 +15,26 @@ import { $, $$, esc, num, toast } from './utils.js';
    ========================================================================== */
 
 const EIA96_VALS = [
-  100, 102, 105, 107, 110, 113, 115, 118, 121, 124, 127, 130,
-  133, 137, 140, 143, 147, 150, 154, 158, 162, 165, 169, 174,
-  178, 182, 187, 191, 196, 200, 205, 210, 215, 221, 226, 232,
-  237, 243, 249, 255, 261, 267, 274, 280, 287, 294, 301, 309,
-  316, 324, 332, 340, 348, 357, 365, 374, 383, 392, 402, 412,
-  422, 432, 442, 453, 464, 475, 487, 499, 511, 523, 536, 549,
-  562, 576, 590, 604, 619, 634, 649, 665, 681, 698, 715, 732,
-  750, 768, 787, 806, 825, 845, 866, 887, 909, 931, 953, 976,
+  100, 102, 105, 107, 110, 113, 115, 118, 121, 124, 127, 130, 133, 137, 140, 143, 147, 150, 154,
+  158, 162, 165, 169, 174, 178, 182, 187, 191, 196, 200, 205, 210, 215, 221, 226, 232, 237, 243,
+  249, 255, 261, 267, 274, 280, 287, 294, 301, 309, 316, 324, 332, 340, 348, 357, 365, 374, 383,
+  392, 402, 412, 422, 432, 442, 453, 464, 475, 487, 499, 511, 523, 536, 549, 562, 576, 590, 604,
+  619, 634, 649, 665, 681, 698, 715, 732, 750, 768, 787, 806, 825, 845, 866, 887, 909, 931, 953,
+  976,
 ];
 const EIA96_MULT = {
-  Z: 0.001, Y: 0.01, R: 0.01, X: 0.1, S: 0.1,
-  A: 1, B: 10, H: 10, C: 100, D: 1000, E: 10000, F: 100000,
+  Z: 0.001,
+  Y: 0.01,
+  R: 0.01,
+  X: 0.1,
+  S: 0.1,
+  A: 1,
+  B: 10,
+  H: 10,
+  C: 100,
+  D: 1000,
+  E: 10000,
+  F: 100000,
 };
 
 export function fmtOhm(ohms) {
@@ -49,18 +57,18 @@ export function fmtFreq(hz) {
 
 // Bảng màu điện trở cắm (4 vòng & 5 vòng)
 export const RES_COLORS = [
-  { id: 'black',  name: 'Đen (0)',       hex: '#111827', digit: 0, mult: 1,       tol: null },
-  { id: 'brown',  name: 'Nâu (1)',       hex: '#78350F', digit: 1, mult: 10,      tol: 1 },
-  { id: 'red',    name: 'Đỏ (2)',        hex: '#DC2626', digit: 2, mult: 100,     tol: 2 },
-  { id: 'orange', name: 'Cam (3)',       hex: '#EA580C', digit: 3, mult: 1e3,     tol: null },
-  { id: 'yellow', name: 'Vàng (4)',      hex: '#EAB308', digit: 4, mult: 1e4,     tol: null },
-  { id: 'green',  name: 'Lục (5)',       hex: '#16A34A', digit: 5, mult: 1e5,     tol: 0.5 },
-  { id: 'blue',   name: 'Lam (6)',       hex: '#2563EB', digit: 6, mult: 1e6,     tol: 0.25 },
-  { id: 'violet', name: 'Tím (7)',       hex: '#7C3AED', digit: 7, mult: 1e7,     tol: 0.1 },
-  { id: 'grey',   name: 'Xám (8)',       hex: '#64748B', digit: 8, mult: null,    tol: 0.05 },
-  { id: 'white',  name: 'Trắng (9)',     hex: '#F8FAFC', digit: 9, mult: null,    tol: null },
-  { id: 'gold',   name: 'Vàng kim (×0.1)', hex: '#D4AF37', digit: null, mult: 0.1,  tol: 5 },
-  { id: 'silver', name: 'Bạc (×0.01)',   hex: '#CBD5E1', digit: null, mult: 0.01, tol: 10 },
+  { id: 'black', name: 'Đen (0)', hex: '#111827', digit: 0, mult: 1, tol: null },
+  { id: 'brown', name: 'Nâu (1)', hex: '#78350F', digit: 1, mult: 10, tol: 1 },
+  { id: 'red', name: 'Đỏ (2)', hex: '#DC2626', digit: 2, mult: 100, tol: 2 },
+  { id: 'orange', name: 'Cam (3)', hex: '#EA580C', digit: 3, mult: 1e3, tol: null },
+  { id: 'yellow', name: 'Vàng (4)', hex: '#EAB308', digit: 4, mult: 1e4, tol: null },
+  { id: 'green', name: 'Lục (5)', hex: '#16A34A', digit: 5, mult: 1e5, tol: 0.5 },
+  { id: 'blue', name: 'Lam (6)', hex: '#2563EB', digit: 6, mult: 1e6, tol: 0.25 },
+  { id: 'violet', name: 'Tím (7)', hex: '#7C3AED', digit: 7, mult: 1e7, tol: 0.1 },
+  { id: 'grey', name: 'Xám (8)', hex: '#64748B', digit: 8, mult: null, tol: 0.05 },
+  { id: 'white', name: 'Trắng (9)', hex: '#F8FAFC', digit: 9, mult: null, tol: null },
+  { id: 'gold', name: 'Vàng kim (×0.1)', hex: '#D4AF37', digit: null, mult: 0.1, tol: 5 },
+  { id: 'silver', name: 'Bạc (×0.01)', hex: '#CBD5E1', digit: null, mult: 0.01, tol: 10 },
 ];
 const colorById = (id) => RES_COLORS.find((c) => c.id === id) || RES_COLORS[0];
 
@@ -71,9 +79,7 @@ export function decodeColorResistor({ bands = 4, b1, b2, b3, mult, tol }) {
   const c3 = colorById(b3);
   const cm = colorById(mult);
   const ct = colorById(tol);
-  const sig = bands === 5
-    ? c1.digit * 100 + c2.digit * 10 + c3.digit
-    : c1.digit * 10 + c2.digit;
+  const sig = bands === 5 ? c1.digit * 100 + c2.digit * 10 + c3.digit : c1.digit * 10 + c2.digit;
   const ohms = sig * (cm.mult ?? 1);
   const tolPct = ct.tol ?? 5;
   const minOhms = ohms * (1 - tolPct / 100);
@@ -83,9 +89,13 @@ export function decodeColorResistor({ bands = 4, b1, b2, b3, mult, tol }) {
 
 /** Giải mã điện trở SMD: 3 số, 4 số, chữ R/K/M, EIA-96 */
 export function decodeSMD(raw) {
-  const code = String(raw || '').trim().toUpperCase().replace(/\s+/g, '');
+  const code = String(raw || '')
+    .trim()
+    .toUpperCase()
+    .replace(/\s+/g, '');
   if (!code) return null;
-  if (/^0+$/.test(code)) return { ohms: 0, formatted: '0 Ω', type: 'Cầu nối 0 Ω (Jumper)', tol: '—' };
+  if (/^0+$/.test(code))
+    return { ohms: 0, formatted: '0 Ω', type: 'Cầu nối 0 Ω (Jumper)', tol: '—' };
 
   const rMatch = code.match(/^(\d*)([RKM])(\d+)$/);
   if (rMatch) {
@@ -102,7 +112,12 @@ export function decodeSMD(raw) {
     const mult = EIA96_MULT[eia[2]];
     if (idx >= 1 && idx <= 96 && mult !== undefined) {
       const ohms = EIA96_VALS[idx - 1] * mult;
-      return { ohms, formatted: fmtOhm(ohms), type: `Chuẩn EIA-96 (${EIA96_VALS[idx - 1]} × ${mult})`, tol: '±1%' };
+      return {
+        ohms,
+        formatted: fmtOhm(ohms),
+        type: `Chuẩn EIA-96 (${EIA96_VALS[idx - 1]} × ${mult})`,
+        tol: '±1%',
+      };
     }
     return { error: 'Mã EIA-96 không hợp lệ (số 01–96, chữ Z/Y/R/X/S/A/B/H/C/D/E/F).' };
   }
@@ -134,7 +149,10 @@ export function fmtCap(pf) {
 
 /** Giải mã mã tụ gốm/film 3 số (104 → 100 nF = 0.1 µF, 472 → 4.7 nF, 220 → 22 pF, 4R7 → 4.7 pF) */
 export function decodeCapacitor(raw) {
-  const code = String(raw || '').trim().toUpperCase().replace(/\s+/g, '');
+  const code = String(raw || '')
+    .trim()
+    .toUpperCase()
+    .replace(/\s+/g, '');
   if (!code) return null;
   const rM = code.match(/^(\d*)R(\d+)$/);
   if (rM) {
@@ -147,7 +165,11 @@ export function decodeCapacitor(raw) {
     const exp = parseInt(m[2], 10);
     const tolMap = { J: '±5%', K: '±10%', M: '±20%', Z: '+80/-20%', G: '±2%', F: '±1%' };
     const pf = sig * Math.pow(10, exp);
-    return { pf, formatted: fmtCap(pf), note: `(${sig} × 10^${exp} pF)${m[3] && tolMap[m[3]] ? ` · Sai số ${tolMap[m[3]]}` : ''}` };
+    return {
+      pf,
+      formatted: fmtCap(pf),
+      note: `(${sig} × 10^${exp} pF)${m[3] && tolMap[m[3]] ? ` · Sai số ${tolMap[m[3]]}` : ''}`,
+    };
   }
   if (/^\d{1,2}$/.test(code)) {
     const pf = parseInt(code, 10);
@@ -158,18 +180,21 @@ export function decodeCapacitor(raw) {
 
 // Bảng tra ren ốc hệ mét M2–M12 (bước ren, khoan taro, lỗ xuyên, chìa lục giác, lỗ ốc cấy nhiệt in 3D)
 const METRIC_THREADS = [
-  { sz: 'M2',   pitch: 0.4,  tap: 1.6,  clear: 2.2,  hex: 1.5, insert: '3.2' },
-  { sz: 'M2.5', pitch: 0.45, tap: 2.05, clear: 2.7,  hex: 2.0, insert: '3.6' },
-  { sz: 'M3',   pitch: 0.5,  tap: 2.5,  clear: 3.4,  hex: 2.5, insert: '4.0' },
-  { sz: 'M4',   pitch: 0.7,  tap: 3.3,  clear: 4.5,  hex: 3.0, insert: '5.6' },
-  { sz: 'M5',   pitch: 0.8,  tap: 4.2,  clear: 5.5,  hex: 4.0, insert: '6.4' },
-  { sz: 'M6',   pitch: 1.0,  tap: 5.0,  clear: 6.6,  hex: 5.0, insert: '8.0' },
-  { sz: 'M8',   pitch: 1.25, tap: 6.8,  clear: 9.0,  hex: 6.0, insert: '—' },
-  { sz: 'M10',  pitch: 1.5,  tap: 8.5,  clear: 11.0, hex: 8.0, insert: '—' },
-  { sz: 'M12',  pitch: 1.75, tap: 10.2, clear: 13.5, hex: 10,  insert: '—' },
+  { sz: 'M2', pitch: 0.4, tap: 1.6, clear: 2.2, hex: 1.5, insert: '3.2' },
+  { sz: 'M2.5', pitch: 0.45, tap: 2.05, clear: 2.7, hex: 2.0, insert: '3.6' },
+  { sz: 'M3', pitch: 0.5, tap: 2.5, clear: 3.4, hex: 2.5, insert: '4.0' },
+  { sz: 'M4', pitch: 0.7, tap: 3.3, clear: 4.5, hex: 3.0, insert: '5.6' },
+  { sz: 'M5', pitch: 0.8, tap: 4.2, clear: 5.5, hex: 4.0, insert: '6.4' },
+  { sz: 'M6', pitch: 1.0, tap: 5.0, clear: 6.6, hex: 5.0, insert: '8.0' },
+  { sz: 'M8', pitch: 1.25, tap: 6.8, clear: 9.0, hex: 6.0, insert: '—' },
+  { sz: 'M10', pitch: 1.5, tap: 8.5, clear: 11.0, hex: 8.0, insert: '—' },
+  { sz: 'M12', pitch: 1.75, tap: 10.2, clear: 13.5, hex: 10, insert: '—' },
 ];
 
-const E24 = [1.0, 1.1, 1.2, 1.3, 1.5, 1.6, 1.8, 2.0, 2.2, 2.4, 2.7, 3.0, 3.3, 3.6, 3.9, 4.3, 4.7, 5.1, 5.6, 6.2, 6.8, 7.5, 8.2, 9.1];
+const E24 = [
+  1.0, 1.1, 1.2, 1.3, 1.5, 1.6, 1.8, 2.0, 2.2, 2.4, 2.7, 3.0, 3.3, 3.6, 3.9, 4.3, 4.7, 5.1, 5.6,
+  6.2, 6.8, 7.5, 8.2, 9.1,
+];
 function nearestE24Up(ohms) {
   if (ohms <= 0) return 0;
   const exp = Math.floor(Math.log10(ohms));
@@ -180,7 +205,8 @@ function nearestE24Up(ohms) {
 }
 
 export function calcLED(vs, vf, ifMa) {
-  if (!(vs > 0) || !(vf >= 0) || !(ifMa > 0)) return { error: 'Nhập đủ V nguồn, Vf và dòng LED (> 0).' };
+  if (!(vs > 0) || !(vf >= 0) || !(ifMa > 0))
+    return { error: 'Nhập đủ V nguồn, Vf và dòng LED (> 0).' };
   if (vs <= vf) return { error: 'Nguồn V_s phải lớn hơn điện áp thuận V_f của LED.' };
   const iA = ifMa / 1000;
   const rExact = (vs - vf) / iA;
@@ -191,7 +217,8 @@ export function calcLED(vs, vf, ifMa) {
 }
 
 export function calcDivider(vin, r1, r2) {
-  if (!Number.isFinite(vin) || !(r1 >= 0) || !(r2 >= 0) || r1 + r2 <= 0) return { error: 'Nhập Vin và R1, R2 hợp lệ.' };
+  if (!Number.isFinite(vin) || !(r1 >= 0) || !(r2 >= 0) || r1 + r2 <= 0)
+    return { error: 'Nhập Vin và R1, R2 hợp lệ.' };
   const vout = vin * (r2 / (r1 + r2));
   const iMa = (vin / (r1 + r2)) * 1000;
   const pMw = vin * (vin / (r1 + r2)) * 1000;
@@ -213,7 +240,8 @@ export function calcOhm({ v, i, r, p }) {
 
 /** Độ rộng đường mạch đồng PCB theo chuẩn IPC-2221 */
 export function calcPcbTrace(currentA, oz = 1, dT = 10) {
-  if (!(currentA > 0) || !(oz > 0) || !(dT > 0)) return { error: 'Nhập dòng điện, độ dày đồng và ΔT > 0.' };
+  if (!(currentA > 0) || !(oz > 0) || !(dT > 0))
+    return { error: 'Nhập dòng điện, độ dày đồng và ΔT > 0.' };
   const thicknessMil = oz * 1.378;
   // IPC-2221: Area (mil^2) = (I / (k * dT^0.44))^(1 / 0.725)
   const areaExt = Math.pow(currentA / (0.048 * Math.pow(dT, 0.44)), 1 / 0.725);
@@ -225,7 +253,8 @@ export function calcPcbTrace(currentA, oz = 1, dT = 10) {
 
 /** Điện trở Shunt đo dòng + Khuếch đại (VD: INA240/INA219) */
 export function calcShunt(iMaxA, rMohm, gain = 1) {
-  if (!(iMaxA > 0) || !(rMohm > 0) || !(gain > 0)) return { error: 'Nhập dòng, R_shunt và Gain > 0.' };
+  if (!(iMaxA > 0) || !(rMohm > 0) || !(gain > 0))
+    return { error: 'Nhập dòng, R_shunt và Gain > 0.' };
   const rOhm = rMohm / 1000;
   const vShuntMv = iMaxA * rOhm * 1000;
   const pWatt = iMaxA * iMaxA * rOhm;
@@ -234,10 +263,28 @@ export function calcShunt(iMaxA, rMohm, gain = 1) {
 }
 
 const LIPO_CURVE = [
-  [4.20, 100], [4.15, 95], [4.11, 90], [4.08, 85], [4.02, 80], [3.98, 75],
-  [3.95, 70], [3.91, 65], [3.87, 60], [3.85, 55], [3.84, 50], [3.82, 45],
-  [3.80, 40], [3.79, 35], [3.77, 30], [3.75, 25], [3.73, 20], [3.71, 15],
-  [3.69, 10], [3.61, 5], [3.27, 1], [3.00, 0],
+  [4.2, 100],
+  [4.15, 95],
+  [4.11, 90],
+  [4.08, 85],
+  [4.02, 80],
+  [3.98, 75],
+  [3.95, 70],
+  [3.91, 65],
+  [3.87, 60],
+  [3.85, 55],
+  [3.84, 50],
+  [3.82, 45],
+  [3.8, 40],
+  [3.79, 35],
+  [3.77, 30],
+  [3.75, 25],
+  [3.73, 20],
+  [3.71, 15],
+  [3.69, 10],
+  [3.61, 5],
+  [3.27, 1],
+  [3.0, 0],
 ];
 
 export function calcBattery(cells, vTotal, capMah, loadMa) {
@@ -258,10 +305,19 @@ export function calcBattery(cells, vTotal, capMah, loadMa) {
   }
   let status = 'ok';
   let statusText = 'An toàn — mức hoạt động bình thường';
-  if (vCell > 4.23) { status = 'danger'; statusText = 'QUÁ ÁP (> 4.23V/cell) — kiểm tra lại số cell (S) hoặc bộ sạc!'; }
-  else if (vCell < 3.0) { status = 'danger'; statusText = 'NGUY HIỂM: Xả kiệt dưới 3.0V/cell — nguy cơ hỏng cell vĩnh viễn!'; }
-  else if (vCell < 3.3) { status = 'danger'; statusText = 'CẢNH BÁO XẢ SÂU (< 3.3V/cell) — ngắt tải và sạc ngay!'; }
-  else if (vCell < 3.6) { status = 'warn'; statusText = 'Pin yếu (< 3.6V/cell) — chuẩn bị sạc lại.'; }
+  if (vCell > 4.23) {
+    status = 'danger';
+    statusText = 'QUÁ ÁP (> 4.23V/cell) — kiểm tra lại số cell (S) hoặc bộ sạc!';
+  } else if (vCell < 3.0) {
+    status = 'danger';
+    statusText = 'NGUY HIỂM: Xả kiệt dưới 3.0V/cell — nguy cơ hỏng cell vĩnh viễn!';
+  } else if (vCell < 3.3) {
+    status = 'danger';
+    statusText = 'CẢNH BÁO XẢ SÂU (< 3.3V/cell) — ngắt tải và sạc ngay!';
+  } else if (vCell < 3.6) {
+    status = 'warn';
+    statusText = 'Pin yếu (< 3.6V/cell) — chuẩn bị sạc lại.';
+  }
 
   const hours = capMah > 0 && loadMa > 0 ? (capMah * (soc / 100) * 0.85) / loadMa : null;
   const fullHours = capMah > 0 && loadMa > 0 ? (capMah * 0.85) / loadMa : null;
@@ -276,7 +332,8 @@ export function calcRC(rOhm, cFarad) {
 }
 
 export function calcPWM(clockMhz, targetHz) {
-  if (!(clockMhz > 0) || !(targetHz > 0)) return { error: 'Nhập Clock (MHz) và tần số PWM (Hz) > 0.' };
+  if (!(clockMhz > 0) || !(targetHz > 0))
+    return { error: 'Nhập Clock (MHz) và tần số PWM (Hz) > 0.' };
   const fClk = clockMhz * 1e6;
   const totalTicks = fClk / targetHz;
   if (totalTicks < 2) return { error: 'Tần số PWM quá cao so với xung nhịp Clock.' };
@@ -290,7 +347,7 @@ export function calcPWM(clockMhz, targetHz) {
     const a1 = Math.round(totalTicks / p1);
     if (a1 < 2 || a1 > 65536) continue;
     const fActual = fClk / (p1 * a1);
-    const errPct = Math.abs(fActual - targetHz) / targetHz * 100;
+    const errPct = (Math.abs(fActual - targetHz) / targetHz) * 100;
     if (!best || errPct < best.errPct - 1e-9) {
       best = { psc: p1 - 1, arr: a1 - 1, fActual, errPct, resBits: Math.log2(a1) };
       if (errPct < 1e-6) break;
@@ -316,7 +373,14 @@ export function convertSpeed(val, unit) {
   return { rpm: (val * 60) / (2 * Math.PI), rads: val };
 }
 
-export function calcStepsPerMm({ mode, fullSteps = 200, microstep = 16, lead = 8, teeth = 20, beltPitch = 2 }) {
+export function calcStepsPerMm({
+  mode,
+  fullSteps = 200,
+  microstep = 16,
+  lead = 8,
+  teeth = 20,
+  beltPitch = 2,
+}) {
   if (!(fullSteps > 0) || !(microstep > 0)) return { error: 'Thông số bước không hợp lệ.' };
   const stepsPerRev = fullSteps * microstep;
   let mmPerRev;
@@ -346,8 +410,8 @@ export function calcPneumatic(boreMm, rodMm, bar) {
     return { error: 'Đường kính piston D phải lớn hơn đường kính cần d và áp suất > 0.' };
   }
   const pMpa = bar * 0.1; // 1 bar = 0.1 N/mm²
-  const aPush = Math.PI * boreMm * boreMm / 4;
-  const aPull = Math.PI * (boreMm * boreMm - rodMm * rodMm) / 4;
+  const aPush = (Math.PI * boreMm * boreMm) / 4;
+  const aPull = (Math.PI * (boreMm * boreMm - rodMm * rodMm)) / 4;
   const fPushN = pMpa * aPush;
   const fPullN = pMpa * aPull;
   return { fPushN, fPullN, fPushKgf: fPushN / 9.80665, fPullKgf: fPullN / 9.80665 };
@@ -366,12 +430,13 @@ export function findResistorCombos(targetOhms) {
   const results = [];
   for (let i = 0; i < pool.length; i++) {
     for (let j = i; j < pool.length; j++) {
-      const a = pool[i], b = pool[j];
+      const a = pool[i],
+        b = pool[j];
       const ser = a + b;
-      const errSer = Math.abs(ser - targetOhms) / targetOhms * 100;
+      const errSer = (Math.abs(ser - targetOhms) / targetOhms) * 100;
       if (errSer < 6) results.push({ mode: '+', a, b, val: ser, errPct: errSer });
       const par = (a * b) / (a + b);
-      const errPar = Math.abs(par - targetOhms) / targetOhms * 100;
+      const errPar = (Math.abs(par - targetOhms) / targetOhms) * 100;
       if (errPar < 6) results.push({ mode: '//', a, b, val: par, errPct: errPar });
     }
   }
@@ -406,9 +471,10 @@ export function calcBatteryPack({ chem = 'liion', s = 3, p = 2, cellMah = 2600, 
   if (!(s >= 1) || !(p >= 1) || !(cellMah > 0) || !(cellAmp > 0)) {
     return { error: 'Nhập thông số cell và cấu hình S/P hợp lệ.' };
   }
-  const vSpec = chem === 'lifepo4'
-    ? { nom: 3.2, full: 3.65, cut: 2.5, label: 'LiFePO4 (3.2V)' }
-    : { nom: 3.7, full: 4.2, cut: 3.2, label: 'Li-ion 18650 (3.7V)' };
+  const vSpec =
+    chem === 'lifepo4'
+      ? { nom: 3.2, full: 3.65, cut: 2.5, label: 'LiFePO4 (3.2V)' }
+      : { nom: 3.7, full: 4.2, cut: 3.2, label: 'Li-ion 18650 (3.7V)' };
   const totalCells = s * p;
   const vNom = s * vSpec.nom;
   const vFull = s * vSpec.full;
@@ -421,7 +487,13 @@ export function calcBatteryPack({ chem = 'liion', s = 3, p = 2, cellMah = 2600, 
 }
 
 /** Tính nhanh chi phí In 3D (nhựa + tiền điện) */
-export function calc3DPrintCost({ grams, pricePerKg = 280000, hours = 2, watts = 120, elecRate = 2500 }) {
+export function calc3DPrintCost({
+  grams,
+  pricePerKg = 280000,
+  hours = 2,
+  watts = 120,
+  elecRate = 2500,
+}) {
   if (!(grams > 0) || !(pricePerKg >= 0) || !(hours >= 0) || !(watts >= 0)) {
     return { error: 'Nhập khối lượng nhựa (> 0) và thời gian in hợp lệ.' };
   }
@@ -475,7 +547,7 @@ function buildBoardSVG(board, selectedId) {
     const anchor = isLeft ? 'end' : 'start';
     const sel = pin.id === selectedId ? ' sel' : '';
     return `
-      <g class="pin-row${sel}" data-pin="${esc(pin.id)}" tabindex="0" role="button" aria-label="${esc(pin.label)} ${esc(pin.gpio)}">
+      <g class="pin-row${sel}" data-pin="${esc(pin.id)}" tabindex="0" role="button" aria-label="${esc(pin.label)} ${esc(pin.sub)} (${esc(pin.gpio)})">
         <rect class="pin-hit" x="${hitX}" y="${y - rowH / 2}" width="${hitW}" height="${rowH}" rx="6"/>
         <line x1="${isLeft ? bx - 3 : bx + bw + 3}" y1="${y}" x2="${padX}" y2="${y}" stroke="rgba(148,163,184,0.35)" stroke-width="1.5"/>
         <circle class="pad ${pin.cat}" cx="${padX}" cy="${y}" r="6.5"/>
@@ -486,7 +558,7 @@ function buildBoardSVG(board, selectedId) {
 
   const midY = by + bh / 2;
   return `
-  <svg class="pinout-svg" viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Sơ đồ chân ${esc(board.name)}">
+  <svg class="pinout-svg" viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg" role="group" aria-label="Sơ đồ chân ${esc(board.name)}">
     <rect x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="12" fill="${board.color}" stroke="${board.accent}" stroke-opacity="0.55" stroke-width="1.6"/>
     <rect x="${w / 2 - 22}" y="${by - 7}" width="44" height="18" rx="4" fill="#475569" stroke="#94A3B8" stroke-width="1.2"/>
     <text class="board-sub" x="${w / 2}" y="${by + 5}" text-anchor="middle">${esc(board.usbLabel)}</text>
@@ -507,13 +579,14 @@ function buildResistorSVG({ bands, b1, b2, b3, mult, tol }) {
   const cm = colorById(mult).hex;
   const ct = colorById(tol).hex;
 
-  const stripes = bands === 5
-    ? `<rect x="108" y="18" width="13" height="44" fill="${c1}" rx="1"/>
+  const stripes =
+    bands === 5
+      ? `<rect x="108" y="18" width="13" height="44" fill="${c1}" rx="1"/>
        <rect x="134" y="21" width="13" height="38" fill="${c2}" rx="1"/>
        <rect x="160" y="21" width="13" height="38" fill="${c3}" rx="1"/>
        <rect x="186" y="21" width="13" height="38" fill="${cm}" rx="1"/>
        <rect x="226" y="18" width="13" height="44" fill="${ct}" rx="1"/>`
-    : `<rect x="114" y="18" width="15" height="44" fill="${c1}" rx="1"/>
+      : `<rect x="114" y="18" width="15" height="44" fill="${c1}" rx="1"/>
        <rect x="148" y="21" width="15" height="38" fill="${c2}" rx="1"/>
        <rect x="182" y="21" width="15" height="38" fill="${cm}" rx="1"/>
        <rect x="224" y="18" width="15" height="44" fill="${ct}" rx="1"/>`;
@@ -533,11 +606,16 @@ function renderPinout() {
   const board = BOARDS[activeBoard];
   const allPins = [...board.left, ...board.right];
   let pin = allPins.find((p) => p.id === activePinId);
-  if (!pin) { pin = allPins[0]; activePinId = pin.id; }
+  if (!pin) {
+    pin = allPins[0];
+    activePinId = pin.id;
+  }
 
   $('#pinout-sub').textContent = board.subtitle;
   $('#pinout-svg-wrap').innerHTML = buildBoardSVG(board, pin.id);
-  $('#pinout-legend').innerHTML = board.legend.map((l) => `<span><i class="${l.cls}"></i>${esc(l.label)}</span>`).join('');
+  $('#pinout-legend').innerHTML = board.legend
+    .map((l) => `<span><i class="${l.cls}"></i>${esc(l.label)}</span>`)
+    .join('');
 
   const warns = pin.warnings?.length
     ? `<ul class="warn-list">${pin.warnings.map((w) => `<li class="${w.level}"><b>${esc(w.title)}</b>${esc(w.text)}</li>`).join('')}</ul>`
@@ -560,8 +638,13 @@ function renderPinout() {
    3. DỰNG GIAO DIỆN TAB 3 (LAB TOOLS)
    ========================================================================== */
 
-const optList = (filterFn, selectedId) => RES_COLORS.filter(filterFn)
-  .map((c) => `<option value="${c.id}"${c.id === selectedId ? ' selected' : ''}>${esc(c.name)}</option>`).join('');
+const optList = (filterFn, selectedId) =>
+  RES_COLORS.filter(filterFn)
+    .map(
+      (c) =>
+        `<option value="${c.id}"${c.id === selectedId ? ' selected' : ''}>${esc(c.name)}</option>`,
+    )
+    .join('');
 
 export function init() {
   const root = $('#tools-root');
@@ -637,7 +720,7 @@ export function init() {
           <div id="diag-offline"></div>
         </div>
         <div class="tool-block">
-          <h4>🧠 AI Pro Chẩn đoán Pan bệnh (Chính xác cao)</h4>
+          <h2>🧠 AI Pro Chẩn đoán Pan bệnh (Chính xác cao)</h2>
           <textarea class="input" id="diag-q" rows="2" placeholder="VD: Bếp từ Sunhouse SHD6861 bật lên kêu tít tít báo E0 không nhận nồi, đã đo tụ 5µF còn 4.8µF…"></textarea>
           <div class="btn-row" style="margin-top:8px">
             <button class="btn primary" id="diag-ai-btn">🧠 Chẩn đoán bằng AI Pro</button>
@@ -682,12 +765,14 @@ export function init() {
         <div class="pin-detail" id="pinout-detail"></div>
         <ul class="board-notes" id="pinout-notes"></ul>
         <div class="tool-block" style="margin-top:14px;padding-top:12px;border-top:1px dashed var(--border-strong)">
-          <h4>Đầu nối chuẩn hay quên (SWD · USB-C · RS-485)</h4>
-          ${CONNECTORS.map((c) => `
+          <h2>Đầu nối chuẩn hay quên (SWD · USB-C · RS-485)</h2>
+          ${CONNECTORS.map(
+            (c) => `
             <div class="result" style="margin-top:8px">
               <div style="font-weight:700;color:var(--cyan);margin-bottom:4px;font-family:var(--font)">${esc(c.name)}</div>
               ${c.pins.map(([k, v]) => `<div class="line"><span>${esc(k)}</span><span style="text-align:right;font-family:var(--font);font-size:12.5px">${esc(v)}</span></div>`).join('')}
-            </div>`).join('')}
+            </div>`,
+          ).join('')}
         </div>
       </div>
     </details>
@@ -732,7 +817,7 @@ export function init() {
       </summary>
       <div class="acc-body">
         <div class="tool-block">
-          <h4>Giải mã điện trở SMD</h4>
+          <h2>Giải mã điện trở SMD</h2>
           <label class="field"><span>Mã in trên điện trở</span>
             <input class="input mono" id="smd-code" value="103" placeholder="VD: 103, 4701, 4R7, 01C" autocomplete="off">
           </label>
@@ -747,7 +832,7 @@ export function init() {
         </div>
 
         <div class="tool-block">
-          <h4>🔍 Tìm cặp Điện trở ghép Song song / Nối tiếp</h4>
+          <h2>🔍 Tìm cặp Điện trở ghép Song song / Nối tiếp</h2>
           <div class="input-unit">
             <input class="input mono" id="rcmb-val" type="text" inputmode="decimal" value="750" placeholder="Giá trị cần (VD: 750)">
             <select class="input mono" id="rcmb-unit"><option value="1" selected>Ω</option><option value="1000">kΩ</option><option value="1000000">MΩ</option></select>
@@ -762,7 +847,7 @@ export function init() {
         </div>
 
         <div class="tool-block">
-          <h4>Giải mã mã Tụ điện (104, 472, 220…)</h4>
+          <h2>Giải mã mã Tụ điện (104, 472, 220…)</h2>
           <label class="field"><span>Mã in trên thân tụ</span>
             <input class="input mono" id="cap-code" value="104" placeholder="VD: 104, 103, 472, 220, 4R7" autocomplete="off">
           </label>
@@ -777,7 +862,7 @@ export function init() {
         </div>
 
         <div class="tool-block">
-          <h4>Trở hạn dòng LED</h4>
+          <h2>Trở hạn dòng LED</h2>
           <div class="grid-3">
             <label class="field"><span>V nguồn (V)</span><input class="input mono" id="led-vs" type="text" inputmode="decimal" value="5"></label>
             <label class="field"><span>V thuận Vf (V)</span><input class="input mono" id="led-vf" type="text" inputmode="decimal" value="2.0"></label>
@@ -787,7 +872,7 @@ export function init() {
         </div>
 
         <div class="tool-block">
-          <h4>Cầu phân áp (Voltage Divider)</h4>
+          <h2>Cầu phân áp (Voltage Divider)</h2>
           <div class="grid-3">
             <label class="field"><span>Vin (V)</span><input class="input mono" id="div-vin" type="text" inputmode="decimal" value="5"></label>
             <label class="field"><span>R1 trên (kΩ)</span><input class="input mono" id="div-r1" type="text" inputmode="decimal" value="1"></label>
@@ -808,7 +893,7 @@ export function init() {
       </summary>
       <div class="acc-body">
         <div class="tool-block">
-          <h4>Định luật Ohm (nhập đúng 2 ô bất kỳ)</h4>
+          <h2>Định luật Ohm (nhập đúng 2 ô bất kỳ)</h2>
           <div class="grid-2">
             <label class="field"><span>Điện áp V (V)</span><input class="input mono" id="ohm-v" type="text" inputmode="decimal" value="12" placeholder="trống"></label>
             <label class="field"><span>Dòng điện I (A)</span><input class="input mono" id="ohm-i" type="text" inputmode="decimal" value="0.5" placeholder="trống"></label>
@@ -822,7 +907,7 @@ export function init() {
         </div>
 
         <div class="tool-block">
-          <h4>Độ rộng đường mạch đồng PCB (IPC-2221)</h4>
+          <h2>Độ rộng đường mạch đồng PCB (IPC-2221)</h2>
           <div class="grid-3">
             <label class="field"><span>Dòng tải (A)</span><input class="input mono" id="pcb-i" type="text" inputmode="decimal" value="3"></label>
             <label class="field"><span>Đồng (oz)</span>
@@ -834,7 +919,7 @@ export function init() {
         </div>
 
         <div class="tool-block">
-          <h4>Điện trở Shunt đo dòng & Khuếch đại ADC</h4>
+          <h2>Điện trở Shunt đo dòng & Khuếch đại ADC</h2>
           <div class="grid-3">
             <label class="field"><span>I_max (A)</span><input class="input mono" id="sh-i" type="text" inputmode="decimal" value="5"></label>
             <label class="field"><span>R_shunt (mΩ)</span><input class="input mono" id="sh-r" type="text" inputmode="decimal" value="10"></label>
@@ -844,7 +929,7 @@ export function init() {
         </div>
 
         <div class="tool-block">
-          <h4>Công suất tỏa nhiệt IC ổn áp LDO</h4>
+          <h2>Công suất tỏa nhiệt IC ổn áp LDO</h2>
           <div class="grid-3">
             <label class="field"><span>Vin (V)</span><input class="input mono" id="ldo-in" type="text" inputmode="decimal" value="12"></label>
             <label class="field"><span>Vout (V)</span><input class="input mono" id="ldo-outv" type="text" inputmode="decimal" value="3.3"></label>
@@ -864,7 +949,7 @@ export function init() {
       </summary>
       <div class="acc-body">
         <div class="tool-block">
-          <h4>Ước lượng % SoC Pin LiPo / 18650</h4>
+          <h2>Ước lượng % SoC Pin LiPo / 18650</h2>
           <div class="grid-2">
             <label class="field"><span>Số cell (S)</span>
               <select class="input mono" id="bat-s">
@@ -886,7 +971,7 @@ export function init() {
         </div>
 
         <div class="tool-block">
-          <h4>Tính đóng Pack Pin 18650 / LiFePO4 (nS mP)</h4>
+          <h2>Tính đóng Pack Pin 18650 / LiFePO4 (nS mP)</h2>
           <div class="grid-3">
             <label class="field"><span>Loại cell</span>
               <select class="input" id="pk-chem"><option value="liion" selected>18650 (3.7V)</option><option value="lifepo4">LiFePO4 (3.2V)</option></select>
@@ -912,7 +997,7 @@ export function init() {
       </summary>
       <div class="acc-body">
         <div class="tool-block">
-          <h4>Mạch lọc thông thấp RC</h4>
+          <h2>Mạch lọc thông thấp RC</h2>
           <div class="grid-2">
             <label class="field"><span>Điện trở R</span>
               <div class="input-unit">
@@ -932,7 +1017,7 @@ export function init() {
         </div>
 
         <div class="tool-block">
-          <h4>Tính Timer PWM (PSC / ARR 16-bit)</h4>
+          <h2>Tính Timer PWM (PSC / ARR 16-bit)</h2>
           <div class="grid-2">
             <label class="field"><span>Clock Timer (MHz)</span><input class="input mono" id="pwm-clk" type="text" inputmode="decimal" value="72"></label>
             <label class="field"><span>Tần số PWM (Hz)</span><input class="input mono" id="pwm-hz" type="text" inputmode="decimal" value="20000"></label>
@@ -946,7 +1031,7 @@ export function init() {
         </div>
 
         <div class="tool-block">
-          <h4>Tần số xung Encoder (PPR/CPR ↔ RPM)</h4>
+          <h2>Tần số xung Encoder (PPR/CPR ↔ RPM)</h2>
           <div class="grid-3">
             <label class="field"><span>PPR</span><input class="input mono" id="enc-ppr" type="text" inputmode="decimal" value="600"></label>
             <label class="field"><span>Chế độ đọc</span>
@@ -968,7 +1053,7 @@ export function init() {
       </summary>
       <div class="acc-body">
         <div class="tool-block">
-          <h4>Đổi Mô-men xoắn & Tốc độ quay</h4>
+          <h2>Đổi Mô-men xoắn & Tốc độ quay</h2>
           <div class="grid-2">
             <label class="field"><span>Mô-men xoắn</span>
               <div class="input-unit">
@@ -994,7 +1079,7 @@ export function init() {
         </div>
 
         <div class="tool-block">
-          <h4>Tính Steps/mm cho Động cơ bước</h4>
+          <h2>Tính Steps/mm cho Động cơ bước</h2>
           <div class="seg" id="step-mode" style="margin-bottom:8px">
             <button data-smode="leadscrew" class="active">Vitme (Leadscrew)</button>
             <button data-smode="belt">Dây đai (GT2)</button>
@@ -1020,7 +1105,7 @@ export function init() {
         </div>
 
         <div class="tool-block">
-          <h4>Lực Xi-lanh Khí nén (Đẩy ra / Kéo về)</h4>
+          <h2>Lực Xi-lanh Khí nén (Đẩy ra / Kéo về)</h2>
           <div class="grid-3">
             <label class="field"><span>Ø Piston D (mm)</span><input class="input mono" id="pn-d" type="text" inputmode="decimal" value="32"></label>
             <label class="field"><span>Ø Cần d (mm)</span><input class="input mono" id="pn-rod" type="text" inputmode="decimal" value="12"></label>
@@ -1030,7 +1115,7 @@ export function init() {
         </div>
 
         <div class="tool-block">
-          <h4>Bảng tra nhanh Ren ốc hệ mét M2–M12 (CAD & In 3D)</h4>
+          <h2>Bảng tra nhanh Ren ốc hệ mét M2–M12 (CAD & In 3D)</h2>
           <label class="field" style="margin-bottom:8px"><span>Tìm nhanh cỡ ren (VD: M3, M4, M5)</span>
             <input class="input mono" id="th-q" placeholder="Để trống xem toàn bảng M2–M12">
           </label>
@@ -1043,7 +1128,7 @@ export function init() {
         </div>
 
         <div class="tool-block">
-          <h4>🖨️ Tính nhanh chi phí In 3D (Nhựa + Điện)</h4>
+          <h2>🖨️ Tính nhanh chi phí In 3D (Nhựa + Điện)</h2>
           <div class="grid-2">
             <label class="field"><span>Khối lượng nhựa (gram)</span><input class="input mono" id="p3d-g" type="text" inputmode="decimal" value="45"></label>
             <label class="field"><span>Giá cuộn nhựa (₫/kg)</span><input class="input mono" id="p3d-pkg" type="text" inputmode="decimal" value="280000"></label>
@@ -1057,7 +1142,7 @@ export function init() {
         </div>
 
         <div class="tool-block">
-          <h4>⚡ Tính sụt áp dây dẫn (Voltage Drop)</h4>
+          <h2>⚡ Tính sụt áp dây dẫn (Voltage Drop)</h2>
           <div class="grid-2">
             <label class="field"><span>Nguồn V (V)</span><input class="input mono" id="vd-v" type="text" inputmode="decimal" value="12"></label>
             <label class="field"><span>Dòng tải (A)</span><input class="input mono" id="vd-i" type="text" inputmode="decimal" value="5"></label>
@@ -1074,7 +1159,7 @@ export function init() {
         </div>
 
         <div class="tool-block">
-          <h4>Bảng tra nhanh Dây điện AWG ↔ mm²</h4>
+          <h2>Bảng tra nhanh Dây điện AWG ↔ mm²</h2>
           <label class="field" style="margin-bottom:8px"><span>Lọc theo dòng tải cần chịu (A) — tô sáng cỡ dây đạt chuẩn</span>
             <input class="input mono" id="awg-amp" type="text" inputmode="decimal" placeholder="VD: 5 (để trống xem toàn bảng)">
           </label>
@@ -1139,7 +1224,8 @@ function compressImageFile(file, maxSide = 1024, quality = 0.82) {
         const w = Math.max(1, Math.round(img.width * scale));
         const h = Math.max(1, Math.round(img.height * scale));
         const cv = document.createElement('canvas');
-        cv.width = w; cv.height = h;
+        cv.width = w;
+        cv.height = h;
         cv.getContext('2d').drawImage(img, 0, 0, w, h);
         const dataUrl = cv.toDataURL('image/jpeg', quality);
         resolve({ dataUrl, base64: dataUrl.split(',')[1], mimeType: 'image/jpeg' });
@@ -1168,7 +1254,9 @@ function bindVision() {
 
   speakBtn.addEventListener('click', () => {
     if (!lastVisionText) return;
-    tts.playCustom([{ text: lastVisionText, display: 'Phân tích linh kiện từ Camera AI', sel: '#tool-vision' }]);
+    tts.playCustom([
+      { text: lastVisionText, display: 'Phân tích linh kiện từ Camera AI', sel: '#tool-vision' },
+    ]);
     toast('🎙️ Đang đọc kết quả soi linh kiện…');
   });
 
@@ -1176,11 +1264,15 @@ function bindVision() {
     const f = fileInp.files?.[0];
     fileInp.value = '';
     if (!f) return;
-    if (!hasAIKey()) { toast('Thiếu API Key AI (Gemini hoặc Groq)'); return; }
+    if (!hasAIKey()) {
+      toast('Thiếu API Key AI (Gemini hoặc Groq)');
+      return;
+    }
     const key = getSettings().geminiKey;
     pickBtn.disabled = true;
     speakBtn.hidden = true;
-    out.innerHTML = '<div class="skel skel-line"></div><div class="skel skel-line" style="width:80%"></div><div class="skel skel-line" style="width:60%"></div>';
+    out.innerHTML =
+      '<div class="skel skel-line"></div><div class="skel skel-line" style="width:80%"></div><div class="skel skel-line" style="width:60%"></div>';
     try {
       const { dataUrl, base64, mimeType } = await compressImageFile(f);
       imgEl.src = dataUrl;
@@ -1226,7 +1318,11 @@ function bindPartsLookup() {
 
   const lookupOnline = async (codeRaw) => {
     const code = (codeRaw || inp.value || '').trim().toUpperCase();
-    if (!code) { toast('Nhập mã linh kiện cần tra (VD: IKW40N120H3, OB2263…)'); inp.focus(); return; }
+    if (!code) {
+      toast('Nhập mã linh kiện cần tra (VD: IKW40N120H3, OB2263…)');
+      inp.focus();
+      return;
+    }
     if (aiCache[code]) {
       aiOut.innerHTML = renderCard(aiCache[code], true);
       return;
@@ -1266,7 +1362,9 @@ Tra cứu chính xác linh kiện mã "${code}". Chỉ trả về JSON thuần t
     const cachedHit = q ? aiCache[q.toUpperCase()] : null;
     aiOut.innerHTML = cachedHit ? renderCard(cachedHit, true) : '';
     const list = ql
-      ? PARTS.filter((p) => `${p.name} ${p.type} ${p.pkg} ${p.equiv} ${p.spec} ${p.note}`.toLowerCase().includes(ql))
+      ? PARTS.filter((p) =>
+          `${p.name} ${p.type} ${p.pkg} ${p.equiv} ${p.spec} ${p.note}`.toLowerCase().includes(ql),
+        )
       : PARTS.slice(0, 5);
     if (!list.length && !cachedHit) {
       box.innerHTML = `<div class="empty">Không thấy <b>${esc(q)}</b> trong 25 mã offline.<br><button class="btn sm primary" id="parts-try-online" style="margin-top:8px">🌐 Tra Online mã "${esc(q)}" bằng AI</button></div>`;
@@ -1277,9 +1375,19 @@ Tra cứu chính xác linh kiện mã "${code}". Chỉ trả về JSON thuần t
   };
 
   inp.addEventListener('input', render);
-  inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); lookupOnline(); } });
+  inp.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      lookupOnline();
+    }
+  });
   aiBtn.addEventListener('click', () => lookupOnline());
-  $$('[data-pq]').forEach((b) => b.addEventListener('click', () => { inp.value = b.dataset.pq; render(); }));
+  $$('[data-pq]').forEach((b) =>
+    b.addEventListener('click', () => {
+      inp.value = b.dataset.pq;
+      render();
+    }),
+  );
   render();
 }
 
@@ -1292,8 +1400,12 @@ function bindDiagTool() {
   const renderOffline = () => {
     const list = dtab === 'induction' ? INDUCTION_ERRORS : WELDER_FAULTS;
     if (selIdx >= list.length) selIdx = 0;
-    $('#diag-chips').innerHTML = list.map((x, i) =>
-      `<button class="chip${i === selIdx ? ' active' : ''}" data-didx="${i}">${esc(x.code)}</button>`).join('');
+    $('#diag-chips').innerHTML = list
+      .map(
+        (x, i) =>
+          `<button class="chip${i === selIdx ? ' active' : ''}" data-didx="${i}">${esc(x.code)}</button>`,
+      )
+      .join('');
     const cur = list[selIdx];
     $('#diag-offline').innerHTML = `
       <div class="result" style="font-family:var(--font);font-size:13.5px;line-height:1.5">
@@ -1325,13 +1437,21 @@ function bindDiagTool() {
 
   aiBtn.addEventListener('click', async () => {
     const q = ($('#diag-q')?.value || '').trim();
-    if (!q) { toast('Nhập triệu chứng máy/lỗi cần chẩn đoán trước'); $('#diag-q')?.focus(); return; }
-    if (!hasAIKey()) { toast('Hãy nhập Gemini hoặc Groq API Key trong Tab 4 → Cài đặt'); return; }
+    if (!q) {
+      toast('Nhập triệu chứng máy/lỗi cần chẩn đoán trước');
+      $('#diag-q')?.focus();
+      return;
+    }
+    if (!hasAIKey()) {
+      toast('Hãy nhập Gemini hoặc Groq API Key trong Tab 4 → Cài đặt');
+      return;
+    }
     const key = getSettings().geminiKey;
     aiBtn.disabled = true;
     spkBtn.hidden = true;
     aiOut.hidden = false;
-    aiOut.innerHTML = '<div class="skel skel-line"></div><div class="skel skel-line" style="width:85%"></div><div class="skel skel-line" style="width:70%"></div>';
+    aiOut.innerHTML =
+      '<div class="skel skel-line"></div><div class="skel skel-line" style="width:85%"></div><div class="skel skel-line" style="width:70%"></div>';
     try {
       const prompt = `Bạn là chuyên gia sửa chữa điện tử công suất (Bếp từ, Máy hàn điện tử ARC/TIG/MIG, Nguồn xung SMPS) có 20 năm kinh nghiệm, đang hướng dẫn kỹ thuật cho Hiếu.
 Yêu cầu độ chính xác kỹ thuật CAO NHẤT, không đoán mò chung chung, trình bày súc tích không dùng dấu **:
@@ -1398,7 +1518,14 @@ function bindPinout() {
     const b = e.target.closest('[data-board]');
     if (!b) return;
     activeBoard = b.dataset.board;
-    activePinId = activeBoard === 'esp32' ? 'D34' : activeBoard === 'stm32' ? 'PA0' : activeBoard === 'pico' ? 'GP28' : 'A6';
+    activePinId =
+      activeBoard === 'esp32'
+        ? 'D34'
+        : activeBoard === 'stm32'
+          ? 'PA0'
+          : activeBoard === 'pico'
+            ? 'GP28'
+            : 'A6';
     $$('#board-seg button').forEach((x) => x.classList.toggle('active', x === b));
     renderPinout();
   });
@@ -1444,19 +1571,25 @@ function bindResistorColor() {
     if (bands === 5 && $('#rc-tol').value === 'gold') $('#rc-tol').value = 'brown';
     update();
   });
-  ['#rc-b1', '#rc-b2', '#rc-b3', '#rc-mult', '#rc-tol'].forEach((s) => $(s).addEventListener('change', update));
-  $$('[data-rpreset]').forEach((btn) => btn.addEventListener('click', () => {
-    const [n, b1, b2, b3, m, t] = btn.dataset.rpreset.split(',');
-    bands = Number(n);
-    $$('#res-bands-seg button').forEach((x) => x.classList.toggle('active', Number(x.dataset.bands) === bands));
-    $('#rc-b3-wrap').hidden = bands !== 5;
-    $('#rc-b1').value = b1;
-    $('#rc-b2').value = b2;
-    $('#rc-b3').value = b3;
-    $('#rc-mult').value = m;
-    $('#rc-tol').value = t;
-    update();
-  }));
+  ['#rc-b1', '#rc-b2', '#rc-b3', '#rc-mult', '#rc-tol'].forEach((s) =>
+    $(s).addEventListener('change', update),
+  );
+  $$('[data-rpreset]').forEach((btn) =>
+    btn.addEventListener('click', () => {
+      const [n, b1, b2, b3, m, t] = btn.dataset.rpreset.split(',');
+      bands = Number(n);
+      $$('#res-bands-seg button').forEach((x) =>
+        x.classList.toggle('active', Number(x.dataset.bands) === bands),
+      );
+      $('#rc-b3-wrap').hidden = bands !== 5;
+      $('#rc-b1').value = b1;
+      $('#rc-b2').value = b2;
+      $('#rc-b3').value = b3;
+      $('#rc-mult').value = m;
+      $('#rc-tol').value = t;
+      update();
+    }),
+  );
   update();
 }
 
@@ -1465,14 +1598,25 @@ function bindCalcs() {
   const updateSMD = () => {
     const out = $('#smd-out');
     const r = decodeSMD($('#smd-code').value);
-    if (!r) { out.innerHTML = '<span class="muted">Nhập mã in trên điện trở SMD…</span>'; return; }
-    if (r.error) { out.innerHTML = `<span class="err">${esc(r.error)}</span>`; return; }
+    if (!r) {
+      out.innerHTML = '<span class="muted">Nhập mã in trên điện trở SMD…</span>';
+      return;
+    }
+    if (r.error) {
+      out.innerHTML = `<span class="err">${esc(r.error)}</span>`;
+      return;
+    }
     out.innerHTML = `<span class="big">${esc(r.formatted)}</span>
       <div class="line"><span>Định dạng</span><span>${esc(r.type)}</span></div>
       <div class="line"><span>Sai số thường gặp</span><span>${esc(r.tol)}</span></div>`;
   };
   $('#smd-code').addEventListener('input', updateSMD);
-  $$('[data-smd]').forEach((b) => b.addEventListener('click', () => { $('#smd-code').value = b.dataset.smd; updateSMD(); }));
+  $$('[data-smd]').forEach((b) =>
+    b.addEventListener('click', () => {
+      $('#smd-code').value = b.dataset.smd;
+      updateSMD();
+    }),
+  );
   updateSMD();
 
   // 1a. Resistor Combo Finder (Parallel / Series)
@@ -1480,21 +1624,30 @@ function bindCalcs() {
     const out = $('#rcmb-out');
     const target = num($('#rcmb-val').value) * Number($('#rcmb-unit').value);
     const list = findResistorCombos(target);
-    if (!list.length) { out.innerHTML = '<span class="err">Nhập giá trị hợp lệ (1 Ω – 100 MΩ).</span>'; return; }
-    out.innerHTML = list.map((r) => `
+    if (!list.length) {
+      out.innerHTML = '<span class="err">Nhập giá trị hợp lệ (1 Ω – 100 MΩ).</span>';
+      return;
+    }
+    out.innerHTML = list
+      .map(
+        (r) => `
       <div class="line">
         <span><b>${fmtOhm(r.a)} ${r.mode} ${fmtOhm(r.b)}</b></span>
         <span>${fmtOhm(r.val)} <small style="color:${r.errPct < 1 ? 'var(--green)' : 'var(--amber)'}">(${r.errPct.toFixed(2)}%)</small></span>
-      </div>`).join('');
+      </div>`,
+      )
+      .join('');
   };
   $('#rcmb-val').addEventListener('input', updateRCombo);
   $('#rcmb-unit').addEventListener('change', updateRCombo);
-  $$('[data-rcmb]').forEach((b) => b.addEventListener('click', () => {
-    const [v, u] = b.dataset.rcmb.split(',');
-    $('#rcmb-val').value = v;
-    $('#rcmb-unit').value = u;
-    updateRCombo();
-  }));
+  $$('[data-rcmb]').forEach((b) =>
+    b.addEventListener('click', () => {
+      const [v, u] = b.dataset.rcmb.split(',');
+      $('#rcmb-val').value = v;
+      $('#rcmb-unit').value = u;
+      updateRCombo();
+    }),
+  );
   updateRCombo();
 
   // 1b. Battery Pack nS mP
@@ -1507,14 +1660,19 @@ function bindCalcs() {
       cellMah: num($('#pk-mah').value),
       cellAmp: num($('#pk-amp').value),
     });
-    if (r.error) { out.innerHTML = `<span class="err">${esc(r.error)}</span>`; return; }
+    if (r.error) {
+      out.innerHTML = `<span class="err">${esc(r.error)}</span>`;
+      return;
+    }
     out.innerHTML = `<span class="big cyan">${r.vNom.toFixed(1)}V · ${r.capAh.toFixed(1)}Ah <small style="font-size:13px;color:var(--muted)">(${r.wh.toFixed(0)} Wh)</small></span>
       <div class="line"><span>Tổng số cell cần mua</span><b>${r.totalCells} cell (${esc(r.label)})</b></div>
       <div class="line"><span>Sạc đầy / Ngắt xả</span><span>${r.vFull.toFixed(2)}V / ${r.vCut.toFixed(2)}V</span></div>
       <div class="line"><span>Dòng xả tối đa / Công suất</span><b style="color:var(--green)">${r.maxA.toFixed(0)} A (${r.maxW.toFixed(0)} W)</b></div>`;
   };
   $('#pk-chem').addEventListener('change', updatePack);
-  ['#pk-s', '#pk-p', '#pk-mah', '#pk-amp'].forEach((s) => $(s).addEventListener('input', updatePack));
+  ['#pk-s', '#pk-p', '#pk-mah', '#pk-amp'].forEach((s) =>
+    $(s).addEventListener('input', updatePack),
+  );
   updatePack();
 
   // 1c. 3D Print Cost
@@ -1527,12 +1685,17 @@ function bindCalcs() {
       watts: num($('#p3d-w').value),
       elecRate: num($('#p3d-el').value),
     });
-    if (r.error) { out.innerHTML = `<span class="err">${esc(r.error)}</span>`; return; }
+    if (r.error) {
+      out.innerHTML = `<span class="err">${esc(r.error)}</span>`;
+      return;
+    }
     out.innerHTML = `<span class="big">${Math.round(r.total).toLocaleString('vi-VN')} ₫</span>
       <div class="line"><span>Tiền nhựa</span><span>${Math.round(r.plasticCost).toLocaleString('vi-VN')} ₫</span></div>
       <div class="line"><span>Tiền điện (${r.kwh.toFixed(2)} kWh)</span><span>${Math.round(r.elecCost).toLocaleString('vi-VN')} ₫</span></div>`;
   };
-  ['#p3d-g', '#p3d-pkg', '#p3d-h', '#p3d-w', '#p3d-el'].forEach((s) => $(s).addEventListener('input', updateP3d));
+  ['#p3d-g', '#p3d-pkg', '#p3d-h', '#p3d-w', '#p3d-el'].forEach((s) =>
+    $(s).addEventListener('input', updateP3d),
+  );
   updateP3d();
 
   // 1d. Voltage Drop
@@ -1544,7 +1707,10 @@ function bindCalcs() {
       lengthM: num($('#vd-l').value),
       areaMm2: Number($('#vd-awg').value),
     });
-    if (r.error) { out.innerHTML = `<span class="err">${esc(r.error)}</span>`; return; }
+    if (r.error) {
+      out.innerHTML = `<span class="err">${esc(r.error)}</span>`;
+      return;
+    }
     const cls = r.pct > 5 ? 'red' : r.pct > 3 ? 'amber' : '';
     out.innerHTML = `<span class="big ${cls}">Sụt ${r.vDrop.toFixed(2)}V (${r.pct.toFixed(1)}%)</span>
       <div class="line"><span>Điện áp còn lại tại tải</span><b>${r.vLoad.toFixed(2)} V</b></div>
@@ -1559,13 +1725,24 @@ function bindCalcs() {
   const updateCap = () => {
     const out = $('#cap-out');
     const r = decodeCapacitor($('#cap-code').value);
-    if (!r) { out.innerHTML = '<span class="muted">Nhập mã tụ điện…</span>'; return; }
-    if (r.error) { out.innerHTML = `<span class="err">${esc(r.error)}</span>`; return; }
+    if (!r) {
+      out.innerHTML = '<span class="muted">Nhập mã tụ điện…</span>';
+      return;
+    }
+    if (r.error) {
+      out.innerHTML = `<span class="err">${esc(r.error)}</span>`;
+      return;
+    }
     out.innerHTML = `<span class="big cyan">${esc(r.formatted)}</span>
       <div class="line"><span>Diễn giải</span><span>${esc(r.note)}</span></div>`;
   };
   $('#cap-code').addEventListener('input', updateCap);
-  $$('[data-cap]').forEach((b) => b.addEventListener('click', () => { $('#cap-code').value = b.dataset.cap; updateCap(); }));
+  $$('[data-cap]').forEach((b) =>
+    b.addEventListener('click', () => {
+      $('#cap-code').value = b.dataset.cap;
+      updateCap();
+    }),
+  );
   updateCap();
 
   // 15b. Metric Threads Table
@@ -1586,7 +1763,10 @@ function bindCalcs() {
   const updateLED = () => {
     const out = $('#led-out');
     const r = calcLED(num($('#led-vs').value), num($('#led-vf').value), num($('#led-if').value));
-    if (r.error) { out.innerHTML = `<span class="err">${esc(r.error)}</span>`; return; }
+    if (r.error) {
+      out.innerHTML = `<span class="err">${esc(r.error)}</span>`;
+      return;
+    }
     const watt = r.pMw > 250 ? '½ W trở lên' : r.pMw > 125 ? '¼ W (0805/1206)' : '⅛ W (0603/0805)';
     out.innerHTML = `<span class="big cyan">${fmtOhm(r.rStd)} <small style="font-size:13px;color:var(--muted)">(chuẩn E24)</small></span>
       <div class="line"><span>Tính chính xác</span><span>${fmtOhm(r.rExact)}</span></div>
@@ -1599,8 +1779,15 @@ function bindCalcs() {
   // 3. Divider
   const updateDiv = () => {
     const out = $('#div-out');
-    const r = calcDivider(num($('#div-vin').value), num($('#div-r1').value) * 1000, num($('#div-r2').value) * 1000);
-    if (r.error) { out.innerHTML = `<span class="err">${esc(r.error)}</span>`; return; }
+    const r = calcDivider(
+      num($('#div-vin').value),
+      num($('#div-r1').value) * 1000,
+      num($('#div-r2').value) * 1000,
+    );
+    if (r.error) {
+      out.innerHTML = `<span class="err">${esc(r.error)}</span>`;
+      return;
+    }
     out.innerHTML = `<span class="big">${r.vout.toFixed(3)} V</span>
       <div class="line"><span>Dòng tĩnh qua cầu</span><span>${r.iMa.toFixed(2)} mA</span></div>
       <div class="line"><span>Công suất tiêu hao</span><span>${r.pMw.toFixed(2)} mW</span></div>`;
@@ -1611,17 +1798,29 @@ function bindCalcs() {
   // 4. Ohm's Law
   const updateOhm = () => {
     const out = $('#ohm-out');
-    const r = calcOhm({ v: num($('#ohm-v').value), i: num($('#ohm-i').value), r: num($('#ohm-r').value), p: num($('#ohm-p').value) });
-    if (r.error) { out.innerHTML = `<span class="muted">${esc(r.error)}</span>`; return; }
+    const r = calcOhm({
+      v: num($('#ohm-v').value),
+      i: num($('#ohm-i').value),
+      r: num($('#ohm-r').value),
+      p: num($('#ohm-p').value),
+    });
+    if (r.error) {
+      out.innerHTML = `<span class="muted">${esc(r.error)}</span>`;
+      return;
+    }
     out.innerHTML = `
       <div class="line"><span>Điện áp V</span><b>${r.v.toFixed(3)} V</b></div>
       <div class="line"><span>Dòng điện I</span><b>${r.i.toFixed(4)} A (${(r.i * 1000).toFixed(1)} mA)</b></div>
       <div class="line"><span>Điện trở R</span><b>${fmtOhm(r.r)}</b></div>
       <div class="line"><span>Công suất P</span><b style="color:var(--cyan)">${r.p.toFixed(3)} W</b></div>`;
   };
-  ['#ohm-v', '#ohm-i', '#ohm-r', '#ohm-p'].forEach((s) => $(s).addEventListener('input', updateOhm));
+  ['#ohm-v', '#ohm-i', '#ohm-r', '#ohm-p'].forEach((s) =>
+    $(s).addEventListener('input', updateOhm),
+  );
   $('#ohm-clear').addEventListener('click', () => {
-    ['#ohm-v', '#ohm-i', '#ohm-r', '#ohm-p'].forEach((s) => { $(s).value = ''; });
+    ['#ohm-v', '#ohm-i', '#ohm-r', '#ohm-p'].forEach((s) => {
+      $(s).value = '';
+    });
     updateOhm();
   });
   updateOhm();
@@ -1629,8 +1828,15 @@ function bindCalcs() {
   // 5. PCB Trace Width (IPC-2221)
   const updatePcb = () => {
     const out = $('#pcb-out');
-    const r = calcPcbTrace(num($('#pcb-i').value), Number($('#pcb-oz').value), num($('#pcb-dt').value));
-    if (r.error) { out.innerHTML = `<span class="err">${esc(r.error)}</span>`; return; }
+    const r = calcPcbTrace(
+      num($('#pcb-i').value),
+      Number($('#pcb-oz').value),
+      num($('#pcb-dt').value),
+    );
+    if (r.error) {
+      out.innerHTML = `<span class="err">${esc(r.error)}</span>`;
+      return;
+    }
     out.innerHTML = `<span class="big cyan">${r.extMm.toFixed(2)} mm <small style="font-size:13px;color:var(--muted)">(${r.extMil.toFixed(1)} mil) lớp ngoài</small></span>
       <div class="line"><span>Lớp trong (Internal)</span><span>${r.intMm.toFixed(2)} mm (${r.intMil.toFixed(1)} mil)</span></div>`;
   };
@@ -1642,8 +1848,14 @@ function bindCalcs() {
   const updateShunt = () => {
     const out = $('#sh-out');
     const r = calcShunt(num($('#sh-i').value), num($('#sh-r').value), num($('#sh-g').value));
-    if (r.error) { out.innerHTML = `<span class="err">${esc(r.error)}</span>`; return; }
-    const warn = r.vAdcV > 3.3 ? '<p class="warn small" style="margin:6px 0 0">⚠ V_ADC vượt 3.3V — giảm Gain hoặc giảm R_shunt cho STM32/ESP32.</p>' : '';
+    if (r.error) {
+      out.innerHTML = `<span class="err">${esc(r.error)}</span>`;
+      return;
+    }
+    const warn =
+      r.vAdcV > 3.3
+        ? '<p class="warn small" style="margin:6px 0 0">⚠ V_ADC vượt 3.3V — giảm Gain hoặc giảm R_shunt cho STM32/ESP32.</p>'
+        : '';
     out.innerHTML = `<span class="big">${r.vAdcV.toFixed(3)} V <small style="font-size:13px;color:var(--muted)">tại chân ADC</small></span>
       <div class="line"><span>Sụt áp trên Shunt</span><span>${r.vShuntMv.toFixed(2)} mV</span></div>
       <div class="line"><span>Công suất tỏa nhiệt Shunt</span><span>${r.pWatt.toFixed(3)} W (chọn ≥ ${(r.pWatt * 2).toFixed(2)} W)</span></div>${warn}`;
@@ -1654,12 +1866,22 @@ function bindCalcs() {
   // 7. LDO Heat
   const updateLdo = () => {
     const out = $('#ldo-out');
-    const vin = num($('#ldo-in').value), vout = num($('#ldo-outv').value), ma = num($('#ldo-ma').value);
-    if (!(vin > vout) || !(vout > 0) || !(ma > 0)) { out.innerHTML = '<span class="err">Vin phải lớn hơn Vout và dòng > 0.</span>'; return; }
+    const vin = num($('#ldo-in').value),
+      vout = num($('#ldo-outv').value),
+      ma = num($('#ldo-ma').value);
+    if (!(vin > vout) || !(vout > 0) || !(ma > 0)) {
+      out.innerHTML = '<span class="err">Vin phải lớn hơn Vout và dòng > 0.</span>';
+      return;
+    }
     const pW = (vin - vout) * (ma / 1000);
     const eff = (vout / vin) * 100;
     const cls = pW > 1.2 ? 'red' : pW > 0.6 ? 'amber' : '';
-    const note = pW > 1.2 ? '⚠ QUÁ NÓNG với SOT-223 (AMS1117)! Bắt buộc chuyển sang mạch Buck DC-DC.' : pW > 0.6 ? '⚠ Khá nóng — cần vùng đồng tản nhiệt lớn.' : '✓ Mức nhiệt an toàn cho LDO.';
+    const note =
+      pW > 1.2
+        ? '⚠ QUÁ NÓNG với SOT-223 (AMS1117)! Bắt buộc chuyển sang mạch Buck DC-DC.'
+        : pW > 0.6
+          ? '⚠ Khá nóng — cần vùng đồng tản nhiệt lớn.'
+          : '✓ Mức nhiệt an toàn cho LDO.';
     out.innerHTML = `<span class="big ${cls}">${pW.toFixed(2)} W <small style="font-size:13px;color:var(--muted)">(hiệu suất ${eff.toFixed(0)}%)</small></span>
       <p class="small" style="margin:6px 0 0;color:${cls ? `var(--${cls})` : 'var(--green)'}">${note}</p>`;
   };
@@ -1670,11 +1892,21 @@ function bindCalcs() {
   const updateBat = () => {
     const out = $('#bat-out');
     const cells = parseInt($('#bat-s').value, 10);
-    const r = calcBattery(cells, num($('#bat-v').value), num($('#bat-cap').value), num($('#bat-load').value));
-    if (r.error) { out.innerHTML = `<span class="err">${esc(r.error)}</span>`; return; }
+    const r = calcBattery(
+      cells,
+      num($('#bat-v').value),
+      num($('#bat-cap').value),
+      num($('#bat-load').value),
+    );
+    if (r.error) {
+      out.innerHTML = `<span class="err">${esc(r.error)}</span>`;
+      return;
+    }
     const cls = r.status === 'danger' ? 'red' : r.status === 'warn' ? 'amber' : '';
-    const barColor = r.status === 'danger' ? 'var(--red)' : r.status === 'warn' ? 'var(--amber)' : 'var(--green)';
-    const fmtH = (h) => (h == null ? '—' : h < 1 ? `${Math.round(h * 60)} phút` : `${h.toFixed(1)} giờ`);
+    const barColor =
+      r.status === 'danger' ? 'var(--red)' : r.status === 'warn' ? 'var(--amber)' : 'var(--green)';
+    const fmtH = (h) =>
+      h == null ? '—' : h < 1 ? `${Math.round(h * 60)} phút` : `${h.toFixed(1)} giờ`;
     out.innerHTML = `<span class="big ${cls}">${r.soc}% SoC <small style="font-size:14px;color:var(--muted)">(${r.vCell.toFixed(2)} V/cell)</small></span>
       <div class="soc-bar"><i style="width:${r.soc}%;background:${barColor}"></i></div>
       <p class="small" style="margin:8px 0 4px;color:${barColor}">${esc(r.statusText)}</p>
@@ -1691,9 +1923,20 @@ function bindCalcs() {
   // 9. RC Filter
   const updateRC = () => {
     const out = $('#rc-out');
-    const r = calcRC(num($('#rc-r').value) * Number($('#rc-ru').value), num($('#rc-c').value) * Number($('#rc-cu').value));
-    if (r.error) { out.innerHTML = `<span class="err">${esc(r.error)}</span>`; return; }
-    const tauStr = r.tau >= 1 ? `${r.tau.toFixed(3)} s` : r.tau >= 1e-3 ? `${(r.tau * 1e3).toFixed(3)} ms` : `${(r.tau * 1e6).toFixed(2)} µs`;
+    const r = calcRC(
+      num($('#rc-r').value) * Number($('#rc-ru').value),
+      num($('#rc-c').value) * Number($('#rc-cu').value),
+    );
+    if (r.error) {
+      out.innerHTML = `<span class="err">${esc(r.error)}</span>`;
+      return;
+    }
+    const tauStr =
+      r.tau >= 1
+        ? `${r.tau.toFixed(3)} s`
+        : r.tau >= 1e-3
+          ? `${(r.tau * 1e3).toFixed(3)} ms`
+          : `${(r.tau * 1e6).toFixed(2)} µs`;
     out.innerHTML = `<span class="big cyan">${fmtFreq(r.fc)}</span>
       <div class="line"><span>Hằng số thời gian τ = R·C</span><span>${tauStr}</span></div>
       <div class="line"><span>Thời gian lên 10–90% (2.2τ)</span><span>${(r.tau * 2.2 * 1000).toFixed(3)} ms</span></div>`;
@@ -1706,7 +1949,10 @@ function bindCalcs() {
   const updatePWM = () => {
     const out = $('#pwm-out');
     const r = calcPWM(num($('#pwm-clk').value), num($('#pwm-hz').value));
-    if (r.error) { out.innerHTML = `<span class="err">${esc(r.error)}</span>`; return; }
+    if (r.error) {
+      out.innerHTML = `<span class="err">${esc(r.error)}</span>`;
+      return;
+    }
     out.innerHTML = `<span class="big">PSC = ${r.psc} · ARR = ${r.arr}</span>
       <div class="line"><span>Tần số thực tế</span><span>${fmtFreq(r.fActual)} (sai số ${r.errPct.toFixed(3)}%)</span></div>
       <div class="line"><span>Độ phân giải Duty</span><span>${r.resBits.toFixed(1)} bit (${r.arr + 1} mức)</span></div>
@@ -1714,19 +1960,28 @@ function bindCalcs() {
 htim.Init.Period    = ${r.arr};</div>`;
   };
   ['#pwm-clk', '#pwm-hz'].forEach((s) => $(s).addEventListener('input', updatePWM));
-  $$('[data-pwm]').forEach((b) => b.addEventListener('click', () => {
-    const [clk, hz] = b.dataset.pwm.split(',');
-    $('#pwm-clk').value = clk;
-    $('#pwm-hz').value = hz;
-    updatePWM();
-  }));
+  $$('[data-pwm]').forEach((b) =>
+    b.addEventListener('click', () => {
+      const [clk, hz] = b.dataset.pwm.split(',');
+      $('#pwm-clk').value = clk;
+      $('#pwm-hz').value = hz;
+      updatePWM();
+    }),
+  );
   updatePWM();
 
   // 11. Encoder
   const updateEnc = () => {
     const out = $('#enc-out');
-    const r = calcEncoder(num($('#enc-ppr').value), Number($('#enc-x').value), num($('#enc-rpm').value));
-    if (r.error) { out.innerHTML = `<span class="err">${esc(r.error)}</span>`; return; }
+    const r = calcEncoder(
+      num($('#enc-ppr').value),
+      Number($('#enc-x').value),
+      num($('#enc-rpm').value),
+    );
+    if (r.error) {
+      out.innerHTML = `<span class="err">${esc(r.error)}</span>`;
+      return;
+    }
     out.innerHTML = `<span class="big cyan">${fmtFreq(r.freqHz)}</span>
       <div class="line"><span>Số xung / vòng (CPR)</span><span>${r.cpr} xung/vòng</span></div>
       <div class="line"><span>Độ phân giải góc</span><span>${r.degPerCount.toFixed(3)}° / xung</span></div>`;
@@ -1740,12 +1995,19 @@ htim.Init.Period    = ${r.arr};</div>`;
     const out = $('#mech-out');
     const tq = convertTorque(num($('#tq-val').value), $('#tq-unit').value);
     const sp = convertSpeed(num($('#sp-val').value), $('#sp-unit').value);
-    if (!tq && !sp) { out.innerHTML = '<span class="err">Nhập số hợp lệ.</span>'; return; }
+    if (!tq && !sp) {
+      out.innerHTML = '<span class="err">Nhập số hợp lệ.</span>';
+      return;
+    }
     const power = tq && sp ? tq.nm * sp.rads : null;
     out.innerHTML = `
-      ${tq ? `<div class="line"><span>N·m</span><b>${tq.nm.toFixed(4)} N·m</b></div>
+      ${
+        tq
+          ? `<div class="line"><span>N·m</span><b>${tq.nm.toFixed(4)} N·m</b></div>
       <div class="line"><span>kgf·cm</span><b>${tq.kgfcm.toFixed(3)} kgf·cm</b></div>
-      <div class="line"><span>oz·in</span><b>${tq.ozin.toFixed(2)} oz·in</b></div>` : ''}
+      <div class="line"><span>oz·in</span><b>${tq.ozin.toFixed(2)} oz·in</b></div>`
+          : ''
+      }
       ${sp ? `<div class="line"><span>Tốc độ quay</span><b>${sp.rpm.toFixed(1)} RPM = ${sp.rads.toFixed(3)} rad/s</b></div>` : ''}
       ${power != null ? `<div class="line"><span>Công suất cơ (P = T·ω)</span><b style="color:var(--cyan)">${power.toFixed(2)} W</b></div>` : ''}`;
   };
@@ -1765,7 +2027,10 @@ htim.Init.Period    = ${r.arr};</div>`;
       teeth: num($('#st-teeth').value),
       beltPitch: num($('#st-pitch').value),
     });
-    if (r.error) { out.innerHTML = `<span class="err">${esc(r.error)}</span>`; return; }
+    if (r.error) {
+      out.innerHTML = `<span class="err">${esc(r.error)}</span>`;
+      return;
+    }
     out.innerHTML = `<span class="big cyan">${r.stepsPerMm.toFixed(2)} steps/mm</span>
       <div class="line"><span>Độ phân giải</span><span>${r.umPerStep.toFixed(2)} µm / bước</span></div>
       <div class="line"><span>Hành trình / vòng</span><span>${r.mmPerRev} mm (${r.stepsPerRev} bước)</span></div>`;
@@ -1780,14 +2045,23 @@ htim.Init.Period    = ${r.arr};</div>`;
     updateSteps();
   });
   ['#st-full', '#st-micro'].forEach((s) => $(s).addEventListener('change', updateSteps));
-  ['#st-lead', '#st-teeth', '#st-pitch'].forEach((s) => $(s).addEventListener('input', updateSteps));
+  ['#st-lead', '#st-teeth', '#st-pitch'].forEach((s) =>
+    $(s).addEventListener('input', updateSteps),
+  );
   updateSteps();
 
   // 14. Pneumatic Cylinder
   const updatePn = () => {
     const out = $('#pn-out');
-    const r = calcPneumatic(num($('#pn-d').value), num($('#pn-rod').value), num($('#pn-bar').value));
-    if (r.error) { out.innerHTML = `<span class="err">${esc(r.error)}</span>`; return; }
+    const r = calcPneumatic(
+      num($('#pn-d').value),
+      num($('#pn-rod').value),
+      num($('#pn-bar').value),
+    );
+    if (r.error) {
+      out.innerHTML = `<span class="err">${esc(r.error)}</span>`;
+      return;
+    }
     out.innerHTML = `
       <div class="line"><span>Lực đẩy ra (Extend)</span><b style="color:var(--green)">${r.fPushN.toFixed(1)} N (${r.fPushKgf.toFixed(1)} kgf)</b></div>
       <div class="line"><span>Lực kéo về (Retract)</span><b style="color:var(--cyan)">${r.fPullN.toFixed(1)} N (${r.fPullKgf.toFixed(1)} kgf)</b></div>
@@ -1816,12 +2090,22 @@ function bindLauncher() {
     datasheet: (q) => `https://www.alldatasheet.com/view.jsp?Searchword=${encodeURIComponent(q)}`,
     lcsc: (q) => `https://www.lcsc.com/search?q=${encodeURIComponent(q)}`,
     github: (q) => `https://github.com/search?q=${encodeURIComponent(q)}&type=repositories`,
-    youtube: (q) => `https://www.youtube.com/results?search_query=${encodeURIComponent(`${q} tutorial pinout`)}`,
+    youtube: (q) =>
+      `https://www.youtube.com/results?search_query=${encodeURIComponent(`${q} tutorial pinout`)}`,
   };
-  $$('[data-part]').forEach((b) => b.addEventListener('click', () => { $('#part-q').value = b.dataset.part; }));
-  $$('[data-launch]').forEach((b) => b.addEventListener('click', () => {
-    const q = $('#part-q').value.trim();
-    if (!q) { $('#part-q').focus(); return; }
-    window.open(URLS[b.dataset.launch](q), '_blank', 'noopener,noreferrer');
-  }));
+  $$('[data-part]').forEach((b) =>
+    b.addEventListener('click', () => {
+      $('#part-q').value = b.dataset.part;
+    }),
+  );
+  $$('[data-launch]').forEach((b) =>
+    b.addEventListener('click', () => {
+      const q = $('#part-q').value.trim();
+      if (!q) {
+        $('#part-q').focus();
+        return;
+      }
+      window.open(URLS[b.dataset.launch](q), '_blank', 'noopener,noreferrer');
+    }),
+  );
 }

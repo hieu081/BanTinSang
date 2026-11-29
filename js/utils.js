@@ -68,7 +68,9 @@ export async function copyText(text) {
       await navigator.clipboard.writeText(text);
       return true;
     }
-  } catch (_) { /* fallback bên dưới */ }
+  } catch (_) {
+    /* fallback bên dưới */
+  }
   const ta = document.createElement('textarea');
   ta.value = text;
   ta.setAttribute('readonly', '');
@@ -77,7 +79,11 @@ export async function copyText(text) {
   ta.select();
   ta.setSelectionRange(0, text.length);
   let ok = false;
-  try { ok = document.execCommand('copy'); } catch (_) { ok = false; }
+  try {
+    ok = document.execCommand('copy');
+  } catch (_) {
+    ok = false;
+  }
   ta.remove();
   return ok;
 }
@@ -94,24 +100,59 @@ export function downloadFile(name, content, mime = 'application/json') {
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
 
-/** Lọc sạch HTML rác → text thuần (DOMParser text/html là tài liệu trơ, không tải ảnh/script) */
+const HTML_ENTITIES = {
+  amp: '&',
+  lt: '<',
+  gt: '>',
+  quot: '"',
+  apos: "'",
+  nbsp: ' ',
+  ndash: '–',
+  mdash: '—',
+  hellip: '…',
+  lsquo: '‘',
+  rsquo: '’',
+  ldquo: '“',
+  rdquo: '”',
+};
+
+/** Lọc sạch HTML rác → text thuần (tối ưu tốc độ cao không tạo DOMParser mỗi bài) */
 export function stripHTML(html = '') {
   if (!html) return '';
-  const doc = new DOMParser().parseFromString(String(html), 'text/html');
-  return (doc.body?.textContent || '').replace(/\s+/g, ' ').trim();
+  return String(html)
+    .replace(/<(script|style|noscript)[\s\S]*?<\/\1>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, code) => {
+      if (code[0] === '#') {
+        const cp =
+          code[1] === 'x' || code[1] === 'X'
+            ? parseInt(code.slice(2), 16)
+            : parseInt(code.slice(1), 10);
+        return Number.isFinite(cp) ? String.fromCodePoint(cp) : m;
+      }
+      return HTML_ENTITIES[code.toLowerCase()] ?? m;
+    })
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 export const clip = (s = '', n = 200) => (s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s);
 
 export const debounce = (fn, ms = 250) => {
   let t;
-  return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); };
+  return (...a) => {
+    clearTimeout(t);
+    t = setTimeout(() => fn(...a), ms);
+  };
 };
 
 /** Parse số từ input (chấp nhận dấu phẩy thập phân kiểu VN) */
 export function num(v) {
   if (typeof v === 'number') return v;
-  const s = String(v ?? '').trim().replace(/\s/g, '').replace(',', '.');
+  const s = String(v ?? '')
+    .trim()
+    .replace(/\s/g, '')
+    .replace(',', '.');
   if (s === '') return NaN;
   return Number(s);
 }

@@ -1,11 +1,27 @@
-// tts.js — Bản tin âm thanh chuyên nghiệp: hỗ trợ Cloud Neural Voices (Hoài My, Nam Minh, Google Tiếng Việt) + Web Speech API
+// tts.js — Bản tin âm thanh chuyên nghiệp: Gemini Native TTS (giọng người thật), Edge Neural, Google dự phòng, Sleep Timer & Màn hình khóa iOS
 import { store, getSettings } from './storage.js';
-import { $, $$, esc, toast } from './utils.js';
+import { $, $$, esc, fetchWithTimeout, toast } from './utils.js';
 
 const RATES = [0.85, 0.95, 1.0, 1.15, 1.3];
 const synth = typeof window !== 'undefined' ? window.speechSynthesis : null;
 
-let queue = [];       // [{ text, display, sel }]
+const GEMINI_TTS_MODELS = [
+  'gemini-3.1-flash-tts-preview',
+  'gemini-2.5-flash-preview-tts',
+  'gemini-3.8-flash-tts',
+  'gemini-3.8-flash-lite-tts',
+];
+
+export const GEMINI_VOICES = [
+  { id: 'gemini:Aoede', label: '★ Aoede · Giọng người thật (Nữ ấm áp · Gemini)' },
+  { id: 'gemini:Kore', label: '★ Kore · Giọng người thật (Nữ rõ chữ · Gemini)' },
+  { id: 'gemini:Puck', label: '★ Puck · Giọng người thật (Nam tự nhiên · Gemini)' },
+  { id: 'gemini:Charon', label: '★ Charon · Giọng người thật (Nam trầm podcast · Gemini)' },
+  { id: 'gemini:Sulafat', label: '★ Sulafat · Giọng người thật (Nữ dịu dàng · Gemini)' },
+];
+
+let workingGeminiTtsModel = null;
+let queue = []; // [{ text, display, sel }]
 let idx = 0;
 let playing = false;
 let paused = false;
@@ -18,10 +34,56 @@ let localVoices = []; // Web Speech SpeechSynthesisVoice[]
 let selectedId = '';
 let buildQueue = () => [];
 let currentSel = null;
+let activeSourceLabel = '';
+let activeSourceWarn = false;
+
+// Sleep Timer: 'off' | '10' | '20' | 'end'
+let sleepMode = 'off';
+let sleepEndAt = 0;
+let sleepTimeout = null;
+let sleepTicker = null;
 
 // Dùng DUY NHẤT 1 thẻ <audio> cố định để iOS Safari cho phép phát xuyên suốt khi khóa màn hình
 let sharedAudio = null;
-const blobCache = new Map(); // url -> objectURL đã tải sẵn trong RAM
+const blobCache = new Map(); // cacheKey -> { url, sourceLabel, warn } | Promise
+
+/* ---------- Chuyển PCM 16-bit mono từ Gemini Native TTS sang WAV hoàn chỉnh ---------- */
+function decodeBase64Bytes(b64) {
+  const clean = String(b64 || '').replace(/\s+/g, '');
+  if (typeof atob === 'function') {
+    const bin = atob(clean);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+  return new Uint8Array(Buffer.from(clean, 'base64'));
+}
+
+export function pcmBase64ToWavBytes(base64, sampleRate = 24000, channels = 1, bitsPerSample = 16) {
+  const pcm = decodeBase64Bytes(base64);
+  const byteRate = (sampleRate * channels * bitsPerSample) / 8;
+  const blockAlign = (channels * bitsPerSample) / 8;
+  const wav = new Uint8Array(44 + pcm.length);
+  const dv = new DataView(wav.buffer);
+  const writeStr = (off, s) => {
+    for (let i = 0; i < s.length; i++) wav[off + i] = s.charCodeAt(i);
+  };
+  writeStr(0, 'RIFF');
+  dv.setUint32(4, 36 + pcm.length, true);
+  writeStr(8, 'WAVE');
+  writeStr(12, 'fmt ');
+  dv.setUint32(16, 16, true); // PCM chunk size
+  dv.setUint16(20, 1, true); // PCM format
+  dv.setUint16(22, channels, true);
+  dv.setUint32(24, sampleRate, true);
+  dv.setUint32(28, byteRate, true);
+  dv.setUint16(32, blockAlign, true);
+  dv.setUint16(34, bitsPerSample, true);
+  writeStr(36, 'data');
+  dv.setUint32(40, pcm.length, true);
+  wav.set(pcm, 44);
+  return wav;
+}
 
 function getAudio() {
   if (!sharedAudio) {
@@ -32,19 +94,21 @@ function getAudio() {
   return sharedAudio;
 }
 
-function preloadAudio(url) {
-  if (!url || blobCache.has(url) || url.includes('translate.google.com')) return;
-  blobCache.set(url, null); // đánh dấu đang tải
-  fetch(url)
-    .then((r) => (r.ok ? r.blob() : null))
-    .then((b) => {
-      if (b && b.size > 0) blobCache.set(url, URL.createObjectURL(b));
-      else blobCache.delete(url);
-    })
-    .catch(() => { blobCache.delete(url); });
+function setSourceBadge(label, warn = false) {
+  activeSourceLabel = label || '';
+  activeSourceWarn = Boolean(warn);
+  const el = $('#tts-src-badge');
+  if (!el) return;
+  if (!activeSourceLabel) {
+    el.hidden = true;
+    return;
+  }
+  el.hidden = false;
+  el.textContent = activeSourceLabel;
+  el.className = `tag ${activeSourceWarn ? 'amber' : 'green'}`;
 }
 
-/* ---------- Chuẩn hóa nhẹ ký hiệu/đơn vị (GIỮ NGUYÊN từ tiếng Anh chuẩn cho giọng Neural tự phát âm!) ---------- */
+/* ---------- Chuẩn hóa nhẹ ký hiệu/đơn vị (GIỮ NGUYÊN từ tiếng Anh chuẩn) ---------- */
 const PRONOUNCE_MAP = [
   [/I²C/g, 'I2C'],
   [/\bPM2\.5\b/gi, 'PM 2,5'],
@@ -65,7 +129,6 @@ export function normalizeForViSpeech(text) {
   s = s.replace(/https?:\/\/\S+/g, '').replace(/[#*_~`<>[\]]/g, ' ');
   for (const [re, rep] of PRONOUNCE_MAP) s = s.replace(re, rep);
   s = s.replace(/\s*[—–|•·]\s*/g, ', ').replace(/\s*\/\s*/g, ', ');
-  // Chỉ đổi dấu chấm thập phân thành dấu phẩy giữa 2 chữ số (20.8 → 20,8)
   s = s.replace(/(\d+)\.(\d+)/g, '$1,$2');
   return s.replace(/\s+/g, ' ').trim();
 }
@@ -99,7 +162,129 @@ function ttsApiBase() {
   return (getSettings().workerUrl || '').trim().replace(/\/+$/, '');
 }
 
-/* ---------- Khám phá giọng Cloud (server.py / Cloudflare Worker) + giọng thiết bị ---------- */
+/* ---------- Gemini Native TTS (Giọng người thật qua REST API trực tiếp) ---------- */
+async function synthesizeGeminiAudio(voiceName, cleanText) {
+  const key = (getSettings().geminiKey || '').trim();
+  if (!key) throw new Error('Chưa nhập Gemini Key');
+  const models = workingGeminiTtsModel
+    ? [workingGeminiTtsModel, ...GEMINI_TTS_MODELS.filter((m) => m !== workingGeminiTtsModel)]
+    : GEMINI_TTS_MODELS;
+
+  let lastErr = '';
+  for (const model of models) {
+    try {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`;
+      const r = await fetchWithTimeout(
+        url,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [
+              {
+                role: 'user',
+                parts: [
+                  {
+                    text: `Đọc tự nhiên, truyền cảm như phát thanh viên tiếng Việt, giữ phát âm tiếng Anh chuẩn cho thuật ngữ kỹ thuật. Chỉ đọc đúng đoạn sau:\n${cleanText}`,
+                  },
+                ],
+              },
+            ],
+            generationConfig: {
+              responseModalities: ['AUDIO'],
+              speechConfig: {
+                voiceConfig: { prebuiltVoiceConfig: { voiceName } },
+              },
+            },
+          }),
+        },
+        16000,
+      );
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) {
+        lastErr = j.error?.message || `HTTP ${r.status}`;
+        continue;
+      }
+      const part = (j.candidates?.[0]?.content?.parts || []).find((p) => p.inlineData?.data);
+      if (!part?.inlineData?.data) {
+        lastErr = 'Không có dữ liệu audio';
+        continue;
+      }
+      workingGeminiTtsModel = model;
+      const mime = String(part.inlineData.mimeType || 'audio/L16;codec=pcm;rate=24000');
+      let blob;
+      if (/audio\/(mpeg|mp3|wav|ogg|webm)/i.test(mime)) {
+        blob = new Blob([decodeBase64Bytes(part.inlineData.data)], { type: mime.split(';')[0] });
+      } else {
+        const rateMatch = mime.match(/rate=(\d+)/i);
+        const sr = rateMatch ? Number(rateMatch[1]) : 24000;
+        const wav = pcmBase64ToWavBytes(part.inlineData.data, sr);
+        blob = new Blob([wav], { type: 'audio/wav' });
+      }
+      return {
+        url: URL.createObjectURL(blob),
+        sourceLabel: `Gemini · ${voiceName}`,
+        warn: false,
+      };
+    } catch (e) {
+      lastErr = e.message || String(e);
+    }
+  }
+  throw new Error(lastErr || 'Gemini TTS không phản hồi');
+}
+
+function cloudAudioUrl(voiceId, cleanText) {
+  if (voiceId.startsWith('gtts-direct:')) {
+    const short = cleanText.slice(0, 180);
+    return `https://translate.google.com/translate_tts?ie=UTF-8&tl=vi&client=tw-ob&q=${encodeURIComponent(short)}`;
+  }
+  const base = ttsApiBase();
+  return `${base}/api/tts?voice=${encodeURIComponent(voiceId)}&rate=${encodeURIComponent(rate)}&text=${encodeURIComponent(cleanText)}`;
+}
+
+async function fetchServerAudioBlob(voiceId, cleanText) {
+  const url = cloudAudioUrl(voiceId, cleanText);
+  const r = await fetchWithTimeout(url, {}, 14000);
+  if (!r.ok) throw new Error(`TTS HTTP ${r.status}`);
+  const srcHdr = r.headers.get('X-TTS-Source') || '';
+  const blob = await r.blob();
+  if (!blob || blob.size === 0) throw new Error('Audio rỗng');
+  const isFallback = srcHdr.startsWith('google-fallback');
+  const label = isFallback
+    ? '⚠ Dự phòng Google'
+    : srcHdr.startsWith('edge:') || voiceId.startsWith('edge:')
+      ? 'Edge Neural'
+      : 'Google TTS';
+  return { url: URL.createObjectURL(blob), sourceLabel: label, warn: isFallback };
+}
+
+function getOrFetchSegmentAudio(voiceId, cleanText) {
+  const key = `${voiceId}|${rate}|${cleanText}`;
+  const hit = blobCache.get(key);
+  if (hit) return Promise.resolve(hit);
+  const task = (async () => {
+    try {
+      const res = voiceId.startsWith('gemini:')
+        ? await synthesizeGeminiAudio(voiceId.slice(7), cleanText)
+        : await fetchServerAudioBlob(voiceId, cleanText);
+      if (blobCache.size > 40) {
+        const firstKey = blobCache.keys().next().value;
+        const old = blobCache.get(firstKey);
+        if (old?.url) URL.revokeObjectURL(old.url);
+        blobCache.delete(firstKey);
+      }
+      blobCache.set(key, res);
+      return res;
+    } catch (e) {
+      blobCache.delete(key);
+      throw e;
+    }
+  })();
+  blobCache.set(key, task);
+  return task;
+}
+
+/* ---------- Khám phá giọng Cloud (server.py / Cloudflare Worker) + Gemini + Thiết bị ---------- */
 async function detectCapabilities() {
   const base = ttsApiBase();
   try {
@@ -112,8 +297,12 @@ async function detectCapabilities() {
         return;
       }
     }
-  } catch (_) { /* đang chạy static host */ }
-  cloudVoices = [{ id: 'gtts-direct:vi', label: '★ Google Tiếng Việt (Cloud Audio)', mode: 'gtts-direct' }];
+  } catch (_) {
+    /* đang chạy static host */
+  }
+  cloudVoices = [
+    { id: 'gtts-direct:vi', label: '★ Google Tiếng Việt (Dự phòng)', mode: 'gtts-direct' },
+  ];
   renderVoiceSelect();
 }
 
@@ -135,14 +324,26 @@ function updateMediaSession(seg) {
         { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' },
       ],
     });
-  } catch (_) { /* trình duyệt cũ bỏ qua */ }
+  } catch (_) {
+    /* trình duyệt cũ bỏ qua */
+  }
 }
 
 function bindMediaSessionHandlers() {
   if (!('mediaSession' in navigator)) return;
-  const set = (act, fn) => { try { navigator.mediaSession.setActionHandler(act, fn); } catch (_) {} };
-  set('play', () => { if (paused || !playing) play(); });
-  set('pause', () => { if (playing && !paused) play(); });
+  const set = (act, fn) => {
+    try {
+      navigator.mediaSession.setActionHandler(act, fn);
+    } catch (_) {
+      /* ignore */
+    }
+  };
+  set('play', () => {
+    if (paused || !playing) play();
+  });
+  set('pause', () => {
+    if (playing && !paused) play();
+  });
   set('previoustrack', prev);
   set('nexttrack', next);
   set('stop', stop);
@@ -162,7 +363,9 @@ function populateLocalVoices() {
 function renderVoiceSelect() {
   const sel = $('#tts-voice-select');
   if (!sel) return;
+  const hasGeminiKey = Boolean((getSettings().geminiKey || '').trim());
   const options = [
+    ...(hasGeminiKey ? GEMINI_VOICES : []),
     ...cloudVoices.map((c) => ({ id: c.id, label: c.label })),
     ...localVoices.map((v) => ({ id: `local:${v.voiceURI}`, label: cleanVoiceLabel(v) })),
   ];
@@ -171,9 +374,63 @@ function renderVoiceSelect() {
   }
   const exists = options.some((o) => o.id === savedVoiceId);
   selectedId = exists ? savedVoiceId : options[0].id;
-  sel.innerHTML = options.map((o) =>
-    `<option value="${esc(o.id)}"${o.id === selectedId ? ' selected' : ''}>${esc(o.label)}</option>`
-  ).join('');
+  sel.innerHTML = options
+    .map(
+      (o) =>
+        `<option value="${esc(o.id)}"${o.id === selectedId ? ' selected' : ''}>${esc(o.label)}</option>`,
+    )
+    .join('');
+}
+
+/* ---------- Sleep Timer (Hẹn giờ tắt trên Mini-Player) ---------- */
+function clearSleepTimer() {
+  clearTimeout(sleepTimeout);
+  clearInterval(sleepTicker);
+  sleepTimeout = null;
+  sleepTicker = null;
+  sleepEndAt = 0;
+}
+
+function renderSleepTimerUI() {
+  const btn = $('#mp-timer');
+  if (!btn) return;
+  if (sleepMode === 'off') {
+    btn.textContent = '⏱';
+    btn.classList.remove('on');
+    btn.setAttribute('aria-label', 'Hẹn giờ tắt: Đang tắt');
+  } else if (sleepMode === 'end') {
+    btn.textContent = '⏱Cuối';
+    btn.classList.add('on');
+    btn.setAttribute('aria-label', 'Hẹn giờ tắt: Hết đoạn hiện tại');
+  } else {
+    const mins = Math.max(1, Math.ceil((sleepEndAt - Date.now()) / 60000));
+    btn.textContent = `⏱${mins}p`;
+    btn.classList.add('on');
+    btn.setAttribute('aria-label', `Hẹn giờ tắt: còn ${mins} phút`);
+  }
+}
+
+export function cycleSleepTimer() {
+  const order = ['off', '10', '20', 'end'];
+  sleepMode = order[(order.indexOf(sleepMode) + 1) % order.length];
+  clearSleepTimer();
+  if (sleepMode === '10' || sleepMode === '20') {
+    const mins = Number(sleepMode);
+    sleepEndAt = Date.now() + mins * 60000;
+    sleepTimeout = setTimeout(() => {
+      sleepMode = 'off';
+      clearSleepTimer();
+      stop();
+      toast(`⏱ Đã tự dừng phát sau ${mins} phút`);
+    }, mins * 60000);
+    sleepTicker = setInterval(renderSleepTimerUI, 30000);
+    toast(`⏱ Hẹn giờ tắt sau ${mins} phút`);
+  } else if (sleepMode === 'end') {
+    toast('⏱ Sẽ tự dừng khi hết đoạn đang đọc');
+  } else {
+    toast('⏱ Đã tắt hẹn giờ');
+  }
+  renderSleepTimerUI();
 }
 
 /* ---------- Highlight & UI ---------- */
@@ -203,7 +460,12 @@ function setUI() {
     label.textContent = paused ? 'Tiếp tục' : 'Phát bản tin';
     icon.innerHTML = '<path d="M8 5v14l11-7z"/>';
   }
-  $('#tts-rate').textContent = `${rate.toFixed(2).replace(/0$/, '')}x`;
+  const rateText = `${rate.toFixed(2).replace(/0$/, '')}x`;
+  const rateBtn = $('#tts-rate');
+  if (rateBtn) {
+    rateBtn.textContent = rateText;
+    rateBtn.setAttribute('aria-label', `Tốc độ đọc ${rateText}`);
+  }
   const badge = $('#tts-badge');
   const bar = $('#tts-prog-bar');
   const st = $('#tts-status');
@@ -234,10 +496,11 @@ function setUI() {
       if (mpDot) mpDot.classList.toggle('paused', paused);
     }
   }
+  renderSleepTimerUI();
   updateMediaSession(queue[idx]);
 }
 
-/* ---------- Phát âm thanh (Cloud MP3 trên 1 thẻ <audio> duy nhất hoặc Web Speech) ---------- */
+/* ---------- Phát âm thanh (Gemini Native WAV / Cloud MP3 / Web Speech) ---------- */
 function stopActiveAudio() {
   if (sharedAudio) {
     sharedAudio.onended = null;
@@ -249,17 +512,26 @@ function stopActiveAudio() {
   if (synth) synth.cancel();
 }
 
-function cloudAudioUrl(voiceId, cleanText) {
-  if (voiceId.startsWith('gtts-direct:')) {
-    const short = cleanText.slice(0, 180);
-    return `https://translate.google.com/translate_tts?ie=UTF-8&tl=vi&client=tw-ob&q=${encodeURIComponent(short)}`;
+function advanceOrSleep(my) {
+  if (my !== token) return;
+  if (sleepMode === 'end') {
+    sleepMode = 'off';
+    clearSleepTimer();
+    stop();
+    toast('⏱ Đã tự dừng khi kết thúc đoạn');
+    return;
   }
-  const base = ttsApiBase();
-  return `${base}/api/tts?voice=${encodeURIComponent(voiceId)}&rate=${encodeURIComponent(rate)}&text=${encodeURIComponent(cleanText)}`;
+  idx++;
+  speakCurrent();
 }
 
 function speakLocal(cleanText, my) {
-  if (!synth) { toast('Thiết bị không hỗ trợ đọc offline'); stop(); return; }
+  setSourceBadge('📱 Offline máy', false);
+  if (!synth) {
+    toast('Thiết bị không hỗ trợ đọc offline');
+    stop();
+    return;
+  }
   const uri = selectedId.replace(/^local:/, '');
   const v = localVoices.find((x) => x.voiceURI === uri) || localVoices[0] || null;
   const u = new SpeechSynthesisUtterance(cleanText);
@@ -269,58 +541,27 @@ function speakLocal(cleanText, my) {
   u.pitch = 1.0;
   u.onend = () => {
     if (my !== token) return;
-    idx++;
-    setTimeout(() => { if (my === token) speakCurrent(); }, 220);
+    setTimeout(() => advanceOrSleep(my), 180);
   };
   u.onerror = (e) => {
     if (my !== token || e.error === 'interrupted' || e.error === 'canceled') return;
-    idx++;
-    speakCurrent();
+    advanceOrSleep(my);
   };
-  setTimeout(() => { if (my === token) synth.speak(u); }, 60);
+  setTimeout(() => {
+    if (my === token) synth.speak(u);
+  }, 60);
 }
 
-function speakCurrent() {
-  const my = ++token;
-  if (synth) synth.cancel();
-  const seg = queue[idx];
-  if (!seg) { stop(); return; }
-  highlight(seg.sel);
-  setUI();
-
-  const cleanText = normalizeForViSpeech(seg.text);
-  const isCloud = !selectedId.startsWith('local:') && navigator.onLine;
-
-  if (!isCloud) {
-    if (sharedAudio) { sharedAudio.onended = null; sharedAudio.pause(); }
-    speakLocal(cleanText, my);
-    return;
-  }
-
+function playBlobEntry(entry, cleanText, my, voiceId) {
+  if (my !== token) return;
+  setSourceBadge(entry.sourceLabel, entry.warn);
   const audio = getAudio();
-  const rawUrl = cloudAudioUrl(selectedId, cleanText);
-  const cachedBlob = blobCache.get(rawUrl);
   audio.onended = null;
   audio.onerror = null;
-  audio.src = cachedBlob || rawUrl;
-
-  // Với Google TTS, điều chỉnh playbackRate theo phong cách giọng + tốc độ người dùng chọn
-  if (selectedId === 'google:vi-slow') {
-    audio.playbackRate = Math.max(0.75, rate * 0.88);
-  } else if (selectedId === 'google:vi-fast') {
-    audio.playbackRate = Math.min(1.5, rate * 1.18);
-  } else if (selectedId.startsWith('gtts-direct:') || selectedId.startsWith('google:')) {
-    audio.playbackRate = rate;
-  } else {
-    audio.playbackRate = 1.0;
-  }
-
-  // QUAN TRỌNG cho iOS khi tắt màn hình: chuyển đoạn & play() NGAY LẬP TỨC trong onended, không dùng setTimeout!
-  audio.onended = () => {
-    if (my !== token) return;
-    idx++;
-    speakCurrent();
-  };
+  audio.src = entry.url;
+  audio.playbackRate = voiceId.startsWith('edge:') ? 1.0 : rate;
+  // Chuyển đoạn & play() NGAY LẬP TỨC trong onended để giữ phát trên màn hình khóa iOS
+  audio.onended = () => advanceOrSleep(my);
   audio.onerror = () => {
     if (my !== token) return;
     speakLocal(cleanText, my);
@@ -328,20 +569,90 @@ function speakCurrent() {
   audio.play().catch(() => {
     if (my === token) speakLocal(cleanText, my);
   });
+}
 
-  // Preload sẵn 2 đoạn tiếp theo thành Blob URL để iPhone chuyển câu tức thì 0ms kể cả khi đang khóa màn hình
-  for (let offset = 1; offset <= 2; offset++) {
-    const nxt = queue[idx + offset];
-    if (nxt && !selectedId.startsWith('gtts-direct:')) {
-      preloadAudio(cloudAudioUrl(selectedId, normalizeForViSpeech(nxt.text)));
+function speakCurrent() {
+  const my = ++token;
+  if (synth) synth.cancel();
+  const seg = queue[idx];
+  if (!seg) {
+    stop();
+    return;
+  }
+  highlight(seg.sel);
+  setUI();
+
+  const cleanText = normalizeForViSpeech(seg.text);
+  const voiceId = selectedId;
+  const isCloud = !voiceId.startsWith('local:') && navigator.onLine;
+
+  if (!isCloud) {
+    if (sharedAudio) {
+      sharedAudio.onended = null;
+      sharedAudio.pause();
     }
+    speakLocal(cleanText, my);
+    return;
+  }
+
+  // Trường hợp gtts-direct không có CORS fetch blob → gắn thẳng src
+  if (voiceId.startsWith('gtts-direct:')) {
+    playBlobEntry(
+      { url: cloudAudioUrl(voiceId, cleanText), sourceLabel: 'Google TTS', warn: true },
+      cleanText,
+      my,
+      voiceId,
+    );
+    return;
+  }
+
+  const cacheKey = `${voiceId}|${rate}|${cleanText}`;
+  const existing = blobCache.get(cacheKey);
+  if (existing && !(existing instanceof Promise)) {
+    playBlobEntry(existing, cleanText, my, voiceId);
+  } else {
+    const st = $('#tts-status');
+    if (st && voiceId.startsWith('gemini:')) {
+      st.textContent = `🎙️ Đang tạo giọng người thật (${voiceId.slice(7)})…`;
+    }
+    getOrFetchSegmentAudio(voiceId, cleanText)
+      .then((entry) => playBlobEntry(entry, cleanText, my, voiceId))
+      .catch(() => {
+        if (my !== token) return;
+        // Nếu Gemini TTS lỗi → thử fallback sang server /api/tts trước khi xuống giọng máy
+        if (voiceId.startsWith('gemini:')) {
+          const fallbackVoice = cloudVoices[0]?.id || 'google:vi';
+          fetchServerAudioBlob(fallbackVoice, cleanText)
+            .then((entry) =>
+              playBlobEntry(
+                { ...entry, sourceLabel: '⚠ Dự phòng Cloud', warn: true },
+                cleanText,
+                my,
+                fallbackVoice,
+              ),
+            )
+            .catch(() => speakLocal(cleanText, my));
+        } else {
+          speakLocal(cleanText, my);
+        }
+      });
+  }
+
+  // Preload sẵn 1 đoạn tiếp theo thành Blob URL trong RAM để chuyển đoạn 0ms trên iPhone khóa màn hình
+  const nxt = queue[idx + 1];
+  if (nxt) {
+    const nextClean = normalizeForViSpeech(nxt.text);
+    getOrFetchSegmentAudio(voiceId, nextClean).catch(() => {});
   }
 }
 
 function start(items) {
   stopActiveAudio();
   queue = items.filter((x) => x && x.text);
-  if (!queue.length) { toast('Chưa có nội dung để đọc'); return; }
+  if (!queue.length) {
+    toast('Chưa có nội dung để đọc');
+    return;
+  }
   idx = 0;
   playing = true;
   paused = false;
@@ -349,7 +660,10 @@ function start(items) {
 }
 
 export function play() {
-  if (!playing) { start(buildQueue()); return; }
+  if (!playing) {
+    start(buildQueue());
+    return;
+  }
   if (paused) {
     paused = false;
     if (sharedAudio && sharedAudio.paused && sharedAudio.src) {
@@ -370,7 +684,15 @@ export function play() {
   }
 }
 
-export function playCustom(items) { start(items); }
+export function playCustom(items) {
+  start(items);
+}
+
+export function previewVoice() {
+  const sample =
+    'Xin chào Hiếu, đây là giọng đọc thử cho bản tin Cơ điện tử với mạch STM32, MOSFET và xung PWM.';
+  start([{ text: sample, display: '🔊 Đang nghe thử giọng đọc…', sel: '#tts-card' }]);
+}
 
 export function prev() {
   if (!playing) return;
@@ -389,10 +711,13 @@ export function next() {
 export function stop() {
   token++;
   stopActiveAudio();
+  clearSleepTimer();
+  sleepMode = 'off';
   playing = false;
   paused = false;
   idx = 0;
   highlight(null);
+  setSourceBadge('', false);
   setUI();
 }
 
@@ -409,10 +734,12 @@ export function init({ build }) {
   bindMediaSessionHandlers();
   window.addEventListener('settings-changed', (e) => {
     if (e.detail.keys.includes('workerUrl')) detectCapabilities();
+    if (e.detail.keys.includes('geminiKey')) renderVoiceSelect();
   });
   if (synth) {
     populateLocalVoices();
-    if (typeof synth.addEventListener === 'function') synth.addEventListener('voiceschanged', populateLocalVoices);
+    if (typeof synth.addEventListener === 'function')
+      synth.addEventListener('voiceschanged', populateLocalVoices);
     else synth.onvoiceschanged = populateLocalVoices;
   }
   $('#tts-play').addEventListener('click', play);
@@ -420,6 +747,8 @@ export function init({ build }) {
   $('#tts-next').addEventListener('click', next);
   $('#tts-stop').addEventListener('click', stop);
   $('#tts-rate').addEventListener('click', cycleRate);
+  $('#tts-test')?.addEventListener('click', previewVoice);
+  $('#mp-timer')?.addEventListener('click', cycleSleepTimer);
   $('#mp-play')?.addEventListener('click', play);
   $('#mp-next')?.addEventListener('click', next);
   $('#mp-stop')?.addEventListener('click', stop);

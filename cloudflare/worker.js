@@ -4,7 +4,7 @@
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET, OPTIONS',
+  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type',
   'Access-Control-Expose-Headers': 'X-TTS-Source',
 };
@@ -336,12 +336,48 @@ async function synthGoogleTTS(text) {
 }
 
 export default {
-  async fetch(request) {
+  async fetch(request, env) {
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
     const reqUrl = new URL(request.url);
 
     if (reqUrl.pathname === '/api/capabilities') {
-      return jsonRes({ rssProxy: true, translateProxy: true, articleProxy: true, edgeNeural: true, cloudVoices: CLOUD_VOICES });
+      return jsonRes({
+        rssProxy: true,
+        translateProxy: true,
+        articleProxy: true,
+        edgeNeural: true,
+        cloudSync: Boolean(env?.SYNC_KV),
+        cloudVoices: CLOUD_VOICES,
+      });
+    }
+
+    if (reqUrl.pathname === '/api/sync') {
+      if (!env?.SYNC_KV) {
+        return jsonRes(
+          { error: 'Worker chưa gắn KV Namespace tên SYNC_KV. Vào Cloudflare → Workers → Settings → Bindings → Add KV (Variable name: SYNC_KV).' },
+          501,
+        );
+      }
+      if (request.method === 'GET') {
+        const code = (reqUrl.searchParams.get('code') || '').trim();
+        if (!/^[a-f0-9]{16,64}$/i.test(code)) return jsonRes({ error: 'Mã đồng bộ không hợp lệ' }, 400);
+        const raw = await env.SYNC_KV.get(`sync:${code.toLowerCase()}`);
+        if (!raw) return jsonRes({ ok: true, empty: true });
+        return jsonRes({ ok: true, payload: JSON.parse(raw) });
+      }
+      if (request.method === 'POST') {
+        const rawBody = await request.text();
+        if (rawBody.length > 524288) return jsonRes({ error: 'Gói đồng bộ vượt quá giới hạn 512 KB' }, 413);
+        let body;
+        try { body = JSON.parse(rawBody); } catch (_) { return jsonRes({ error: 'JSON không hợp lệ' }, 400); }
+        const code = String(body?.code || '').trim();
+        if (!/^[a-f0-9]{16,64}$/i.test(code)) return jsonRes({ error: 'Mã đồng bộ không hợp lệ' }, 400);
+        if (!body?.payload || typeof body.payload !== 'object') return jsonRes({ error: 'Thiếu dữ liệu payload' }, 400);
+        const saved = { ...body.payload, syncedAt: Date.now() };
+        await env.SYNC_KV.put(`sync:${code.toLowerCase()}`, JSON.stringify(saved));
+        return jsonRes({ ok: true, syncedAt: saved.syncedAt });
+      }
+      return jsonRes({ error: 'Method not allowed' }, 405);
     }
 
     if (reqUrl.pathname === '/api/article') {

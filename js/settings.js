@@ -1,7 +1,17 @@
 // settings.js — Tab 4: Cài đặt (Vị trí, Radar, Nguồn RSS, Gemini BYOK, Theme, Export/Import JSON)
-import { getSettings, saveSettings, exportAll, importAll, clearCache, DEFAULT_FEEDS, DEFAULT_LOCATION } from './storage.js';
+import {
+  store,
+  getSettings,
+  saveSettings,
+  exportAll,
+  importAll,
+  cloudSync,
+  clearCache,
+  DEFAULT_FEEDS,
+  DEFAULT_LOCATION,
+} from './storage.js';
 import { searchPlace } from './telemetry.js';
-import { $, $$, esc, toast, downloadFile, num } from './utils.js';
+import { $, $$, esc, toast, downloadFile, num, timeAgo } from './utils.js';
 
 export function applyTheme(theme = getSettings().theme) {
   let resolved = theme;
@@ -66,7 +76,9 @@ export function render() {
     <div class="card settings-group">
       <div class="card-head"><div class="card-title">📡 Nguồn tin RSS & GitHub</div></div>
       <div id="set-feeds">
-        ${s.feeds.map((f) => `
+        ${s.feeds
+          .map(
+            (f) => `
           <div class="feed-row">
             <label class="switch"><input type="checkbox" data-ftoggle="${esc(f.id)}" ${f.enabled !== false ? 'checked' : ''}><span></span></label>
             <div class="body">
@@ -74,7 +86,9 @@ export function render() {
               <div class="url">${esc(f.url)}</div>
             </div>
             <button class="del-btn" data-fdel="${esc(f.id)}" aria-label="Xóa nguồn">✕</button>
-          </div>`).join('')}
+          </div>`,
+          )
+          .join('')}
       </div>
       <div class="row" style="margin-top:10px">
         <label class="field"><span>Thêm nguồn RSS mới (Tên)</span><input class="input" id="add-fname" placeholder="VD: Embedded.com"></label>
@@ -164,6 +178,27 @@ export function render() {
       </div>
     </div>
 
+    <!-- Đồng bộ 2 chiều iPhone <-> Máy tính (Cloudflare KV) -->
+    <div class="card settings-group">
+      <div class="card-head">
+        <div class="card-title">☁️ Đồng bộ 2 chiều (iPhone ↔ PC)</div>
+        <span class="tag ${s.syncCode ? 'green' : ''}">${s.syncCode ? 'Đã đặt mã' : 'Chưa bật'}</span>
+      </div>
+      <div class="row">
+        <label class="field"><span>Mã đồng bộ bí mật (nhập giống nhau trên iPhone &amp; PC)</span>
+          <input class="input mono" id="set-synccode" type="password" value="${esc(s.syncCode || '')}" placeholder="VD: hieu-mecha-2026">
+        </label>
+        <button class="btn" id="set-synccode-eye" style="flex:0 0 auto" aria-label="Ẩn/hiện mã đồng bộ">👁</button>
+        <button class="btn" id="set-synccode-gen" style="flex:0 0 auto" title="Tạo mã ngẫu nhiên">🎲</button>
+      </div>
+      <div class="btn-row" style="margin-top:8px">
+        <button class="btn sm primary" id="btn-sync-merge">🔄 Đồng bộ gộp 2 chiều</button>
+        <button class="btn sm" id="btn-sync-push">⬆️ Đẩy lên Cloud</button>
+        <button class="btn sm" id="btn-sync-pull">⬇️ Kéo về máy</button>
+      </div>
+      <p class="hint" id="sync-cloud-status">${store.get('lastCloudSync') ? `✓ Đồng bộ gần nhất: ${esc(timeAgo(store.get('lastCloudSync')))}` : 'Đồng bộ tự động Lab Log, Sửa máy, Kho Pan bệnh & Bài đã lưu (không gửi API Key). Cần gắn KV tên <code>SYNC_KV</code> vào Worker <code>mecha-hub-api</code>.'}</p>
+    </div>
+
     <!-- Sao lưu & Khôi phục -->
     <div class="card settings-group">
       <div class="card-head"><div class="card-title">💾 Sao lưu & Khôi phục</div></div>
@@ -206,7 +241,9 @@ export function init() {
       return;
     }
     if (t.dataset.ftoggle) {
-      const feeds = getSettings().feeds.map((f) => (f.id === t.dataset.ftoggle ? { ...f, enabled: t.checked } : f));
+      const feeds = getSettings().feeds.map((f) =>
+        f.id === t.dataset.ftoggle ? { ...f, enabled: t.checked } : f,
+      );
       saveSettings({ feeds });
       return;
     }
@@ -238,7 +275,12 @@ export function init() {
         const res = await searchPlace(q);
         const ul = $('#geo-results');
         ul.innerHTML = res.length
-          ? res.map((p) => `<li><button data-pick-geo="${esc(JSON.stringify(p))}"><b>${esc(p.name)}</b><small>${esc(p.admin)} · ${p.lat}, ${p.lon}</small></button></li>`).join('')
+          ? res
+              .map(
+                (p) =>
+                  `<li><button data-pick-geo="${esc(JSON.stringify(p))}"><b>${esc(p.name)}</b><small>${esc(p.admin)} · ${p.lat}, ${p.lon}</small></button></li>`,
+              )
+              .join('')
           : '<li class="small muted">Không tìm thấy địa danh phù hợp.</li>';
       } catch (err) {
         toast(`Lỗi tìm địa danh: ${err.message}`);
@@ -258,7 +300,10 @@ export function init() {
       const name = $('#geo-q').value.trim() || 'Vị trí tùy chỉnh';
       const lat = num($('#set-lat').value);
       const lon = num($('#set-lon').value);
-      if (!Number.isFinite(lat) || !Number.isFinite(lon)) { toast('Tọa độ không hợp lệ'); return; }
+      if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
+        toast('Tọa độ không hợp lệ');
+        return;
+      }
       saveSettings({ location: { name, lat: +lat.toFixed(4), lon: +lon.toFixed(4) } });
       toast(`Đã lưu vị trí: ${name}`);
       render();
@@ -271,7 +316,10 @@ export function init() {
       return;
     }
     if (btn.id === 'set-radar-save') {
-      const radar = $('#set-radar').value.split(/[,;\n]+/).map((x) => x.trim()).filter(Boolean);
+      const radar = $('#set-radar')
+        .value.split(/[,;\n]+/)
+        .map((x) => x.trim())
+        .filter(Boolean);
       saveSettings({ radar });
       toast(`Đã lưu ${radar.length} từ khóa Radar`);
       render();
@@ -288,15 +336,31 @@ export function init() {
       const name = $('#add-fname').value.trim();
       const url = $('#add-furl').value.trim();
       const group = $('#add-fgroup').value;
-      if (!name || !/^https?:\/\//i.test(url)) { toast('Nhập tên và URL hợp lệ (http/https)'); return; }
-      const feeds = [...getSettings().feeds, { id: `custom-${Date.now().toString(36)}`, name, url, group, lang: group === 'vn' ? 'vi' : 'en', enabled: true }];
+      if (!name || !/^https?:\/\//i.test(url)) {
+        toast('Nhập tên và URL hợp lệ (http/https)');
+        return;
+      }
+      const feeds = [
+        ...getSettings().feeds,
+        {
+          id: `custom-${Date.now().toString(36)}`,
+          name,
+          url,
+          group,
+          lang: group === 'vn' ? 'vi' : 'en',
+          enabled: true,
+        },
+      ];
       saveSettings({ feeds });
       toast(`Đã thêm nguồn ${name}`);
       render();
       return;
     }
     if (btn.id === 'set-gterms-save') {
-      const gnewsTerms = $('#set-gterms').value.split(/[,;\n]+/).map((x) => x.trim()).filter(Boolean);
+      const gnewsTerms = $('#set-gterms')
+        .value.split(/[,;\n]+/)
+        .map((x) => x.trim())
+        .filter(Boolean);
       saveSettings({ gnewsTerms });
       toast('Đã cập nhật từ khóa Google News');
       return;
@@ -309,7 +373,10 @@ export function init() {
     }
     if (btn.id === 'set-worker-save') {
       const url = $('#set-worker').value.trim().replace(/\/+$/, '');
-      if (url && !/^https?:\/\//i.test(url)) { toast('URL Worker phải bắt đầu bằng https://'); return; }
+      if (url && !/^https?:\/\//i.test(url)) {
+        toast('URL Worker phải bắt đầu bằng https://');
+        return;
+      }
       saveSettings({ workerUrl: url });
       toast(url ? 'Đã lưu Cloudflare Worker URL' : 'Đã đặt về chế độ mặc định');
       render();
@@ -358,13 +425,61 @@ export function init() {
     if (btn.dataset.aiprio) {
       saveSettings({ aiPriority: btn.dataset.aiprio });
       $$('#set-aiprio button').forEach((b) => b.classList.toggle('active', b === btn));
-      toast(btn.dataset.aiprio === 'groq' ? '⚡ Ưu tiên Groq siêu tốc (< 1s)' : '✨ Ưu tiên Gemini trước');
+      toast(
+        btn.dataset.aiprio === 'groq'
+          ? '⚡ Ưu tiên Groq siêu tốc (< 1s)'
+          : '✨ Ưu tiên Gemini trước',
+      );
       return;
     }
     if (btn.dataset.th) {
       saveSettings({ theme: btn.dataset.th });
       applyTheme(btn.dataset.th);
       $$('#set-theme button').forEach((b) => b.classList.toggle('active', b === btn));
+      return;
+    }
+    if (btn.id === 'set-synccode-eye') {
+      const inp = $('#set-synccode');
+      inp.type = inp.type === 'password' ? 'text' : 'password';
+      return;
+    }
+    if (btn.id === 'set-synccode-gen') {
+      const rand = `hieu-${Math.random().toString(36).slice(2, 6)}-${Math.random().toString(36).slice(2, 6)}`;
+      $('#set-synccode').value = rand;
+      $('#set-synccode').type = 'text';
+      saveSettings({ syncCode: rand });
+      toast('Đã tạo mã đồng bộ — hãy nhập mã này trên máy kia!');
+      return;
+    }
+    if (btn.id === 'btn-sync-merge' || btn.id === 'btn-sync-push' || btn.id === 'btn-sync-pull') {
+      const code = $('#set-synccode').value.trim();
+      if (code.length < 4) {
+        toast('Hãy nhập mã đồng bộ tối thiểu 4 ký tự trước');
+        return;
+      }
+      saveSettings({ syncCode: code });
+      const mode =
+        btn.id === 'btn-sync-push' ? 'push' : btn.id === 'btn-sync-pull' ? 'pull' : 'merge';
+      btn.disabled = true;
+      const oldTxt = btn.textContent;
+      btn.textContent = '⏳ Đang đồng bộ…';
+      try {
+        await cloudSync(mode, code);
+        toast(
+          mode === 'push'
+            ? '⬆️ Đã đẩy dữ liệu lên Cloud!'
+            : mode === 'pull'
+              ? '⬇️ Đã tải dữ liệu từ Cloud — đang làm mới…'
+              : '🔄 Đã đồng bộ gộp 2 chiều thành công!',
+        );
+        if (mode !== 'push') setTimeout(() => location.reload(), 650);
+        else render();
+      } catch (err) {
+        toast(`Lỗi đồng bộ: ${err.message}`);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = oldTxt;
+      }
       return;
     }
     if (btn.id === 'btn-export') {
@@ -389,7 +504,9 @@ export function init() {
           const regs = await navigator.serviceWorker.getRegistrations();
           await Promise.all(regs.map((r) => r.unregister()));
         }
-      } catch (_) { /* bỏ qua */ }
+      } catch (_) {
+        /* bỏ qua */
+      }
       location.reload();
       return;
     }

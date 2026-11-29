@@ -27,6 +27,7 @@ HOST = os.environ.get("HOST", "127.0.0.1")
 # Cache MP3 tạm trong RAM (tối đa 80 đoạn gần nhất) để phát lại tức thì
 TTS_CACHE = {}
 TTS_LOCK = threading.Lock()
+SYNC_STORE = {}
 
 
 async def synth_edge_tts(text: str, voice: str, rate_pct: int) -> bytes:
@@ -103,7 +104,16 @@ class HubHandler(SimpleHTTPRequestHandler):
                 voices.append({"id": "edge:en-US-BrianMultilingualNeural", "label": "★ Brian Neural (Nam — Phát thanh viên)"})
                 voices.append({"id": "edge:en-US-EmmaMultilingualNeural", "label": "★ Emma Neural (Nữ — Dịu dàng, rõ chữ)"})
             voices.append({"id": "google:vi", "label": "★ Google Tiếng Việt (Dự phòng)"})
-            return self._send_json({"rssProxy": True, "articleProxy": True, "cloudVoices": voices})
+            return self._send_json({"rssProxy": True, "articleProxy": True, "cloudSync": True, "cloudVoices": voices})
+
+        if parsed.path == "/api/sync":
+            code = (qs.get("code") or [""])[0].strip().lower()
+            if not re.match(r"^[a-f0-9]{16,64}$", code):
+                return self._send_json({"error": "Mã đồng bộ không hợp lệ"}, 400)
+            payload = SYNC_STORE.get(code)
+            if payload is None:
+                return self._send_json({"ok": True, "empty": True})
+            return self._send_json({"ok": True, "payload": payload})
 
         if parsed.path == "/api/article":
             url = (qs.get("url") or [""])[0].strip()
@@ -186,6 +196,26 @@ class HubHandler(SimpleHTTPRequestHandler):
             return
 
         return super().do_GET()
+
+    def do_POST(self):
+        parsed = urllib.parse.urlparse(self.path)
+        if parsed.path == "/api/sync":
+            length = int(self.headers.get("Content-Length") or "0")
+            if length <= 0 or length > 524288:
+                return self._send_json({"error": "Kích thước payload không hợp lệ"}, 413)
+            try:
+                body = json.loads(self.rfile.read(length).decode("utf-8"))
+            except Exception:
+                return self._send_json({"error": "JSON không hợp lệ"}, 400)
+            code = str(body.get("code") or "").strip().lower()
+            payload = body.get("payload")
+            if not re.match(r"^[a-f0-9]{16,64}$", code) or not isinstance(payload, dict):
+                return self._send_json({"error": "Thiếu mã hoặc dữ liệu đồng bộ"}, 400)
+            import time
+            saved = {**payload, "syncedAt": int(time.time() * 1000)}
+            SYNC_STORE[code] = saved
+            return self._send_json({"ok": True, "syncedAt": saved["syncedAt"]})
+        return self._send_json({"error": "Not found"}, 404)
 
     def log_message(self, fmt, *args):
         # Giữ log gọn

@@ -2,7 +2,8 @@
 
 export const INDUCTION_ERRORS = [
   {
-    code: 'E0', title: 'Không nhận nồi / Nồi không phù hợp (Mất tín hiệu đồng bộ)',
+    code: 'E0',
+    title: 'Không nhận nồi / Nồi không phù hợp (Mất tín hiệu đồng bộ)',
     cause: 'Chưa đặt nồi nhiễm từ, hoặc mạch phát hiện nồi / đường hồi tiếp điện áp mâm từ bị sai.',
     check: [
       'Thử bằng nồi đáy từ phẳng chuẩn trước để loại trừ nồi.',
@@ -13,8 +14,10 @@ export const INDUCTION_ERRORS = [
     ],
   },
   {
-    code: 'E1', title: 'Quá áp đầu vào / Lỗi mạch bảo vệ quá áp (hoặc lỗi cảm biến tùy hãng)',
-    cause: 'Điện lưới > 250–260VAC, hoặc mạch chia áp báo điện áp lưới về VXL bị sai (đứt trở kéo xuống mass / tăng trị số trở nối từ cầu diode).',
+    code: 'E1',
+    title: 'Quá áp đầu vào / Lỗi mạch bảo vệ quá áp (hoặc lỗi cảm biến tùy hãng)',
+    cause:
+      'Điện lưới > 250–260VAC, hoặc mạch chia áp báo điện áp lưới về VXL bị sai (đứt trở kéo xuống mass / tăng trị số trở nối từ cầu diode).',
     check: [
       'Đo điện áp lưới AC thực tế (chuẩn 210–235VAC).',
       'Đo cầu phân áp báo điện áp lưới (thường 2–3 con trở 100k–330kΩ nối nối tiếp từ 2 diode chỉnh lưu riêng về chân VXL) — kiểm tra đứt/rò tụ lọc nhỏ song song.',
@@ -22,8 +25,10 @@ export const INDUCTION_ERRORS = [
     ],
   },
   {
-    code: 'E2', title: 'Điện áp lưới quá thấp (< 170VAC) hoặc Quá nhiệt mâm từ',
-    cause: 'Nguồn điện yếu, chập chờn, hoặc trở đường báo điện áp đầu vào tăng trị số làm VXL tưởng điện yếu.',
+    code: 'E2',
+    title: 'Điện áp lưới quá thấp (< 170VAC) hoặc Quá nhiệt mâm từ',
+    cause:
+      'Nguồn điện yếu, chập chờn, hoặc trở đường báo điện áp đầu vào tăng trị số làm VXL tưởng điện yếu.',
     check: [
       'Đo điện áp AC ngay tại 2 cọc vào bo mạch khi bếp đang bật.',
       'Kiểm tra các điện trở chia áp báo nguồn AC (rất hay bị tăng trị số từ 240kΩ lên >500kΩ).',
@@ -31,8 +36,10 @@ export const INDUCTION_ERRORS = [
     ],
   },
   {
-    code: 'E3', title: 'Điện áp quá cao (> 260V) hoặc Cảm biến nhiệt IGBT quá nóng',
-    cause: 'Quạt tản nhiệt chết/quay chậm, khe gió bít bụi, keo tản nhiệt lưng IGBT khô, hoặc cảm biến nhiệt gắn lưng IGBT sai trị số.',
+    code: 'E3',
+    title: 'Điện áp quá cao (> 260V) hoặc Cảm biến nhiệt IGBT quá nóng',
+    cause:
+      'Quạt tản nhiệt chết/quay chậm, khe gió bít bụi, keo tản nhiệt lưng IGBT khô, hoặc cảm biến nhiệt gắn lưng IGBT sai trị số.',
     check: [
       'Kiểm tra quạt 18V có quay mạnh không; kiểm tra transistor kích quạt (S8050) và nguồn 18V.',
       'Đo cảm biến nhiệt NTC gắn sát lưng IGBT (thường 100kΩ ở 25°C; nếu chập còn vài trăm Ω sẽ báo quá nhiệt ngay khi bật).',
@@ -40,8 +47,10 @@ export const INDUCTION_ERRORS = [
     ],
   },
   {
-    code: 'E4', title: 'Đứt / Hở mạch cảm biến nhiệt mặt kính (Mâm từ)',
-    cause: 'Dây cảm biến giữa mâm từ bị đứt, giắc cắm lỏng/oxy hóa, hoặc điện trở phân áp / tụ lọc song song chân cảm biến bị hỏng.',
+    code: 'E4',
+    title: 'Đứt / Hở mạch cảm biến nhiệt mặt kính (Mâm từ)',
+    cause:
+      'Dây cảm biến giữa mâm từ bị đứt, giắc cắm lỏng/oxy hóa, hoặc điện trở phân áp / tụ lọc song song chân cảm biến bị hỏng.',
     check: [
       'Rút giắc cảm biến giữa mâm từ đo nguội: ở 25°C phải đạt ~90–110 kΩ (nếu OL / vô cực là đứt cảm biến).',
       'Kiểm tra chân cắm CN trên bo xem có bị đen, hở mối hàn không.',
@@ -49,16 +58,20 @@ export const INDUCTION_ERRORS = [
     ],
   },
   {
-    code: 'E5', title: 'Chập cảm biến nhiệt IGBT hoặc Quá nhiệt nặng IGBT',
-    cause: 'Cảm biến NTC lưng IGBT bị chập (điện trở giảm sâu), tụ gốm 104 song song chân cảm biến bị rò, hoặc IGBT nóng thật.',
+    code: 'E5',
+    title: 'Chập cảm biến nhiệt IGBT hoặc Quá nhiệt nặng IGBT',
+    cause:
+      'Cảm biến NTC lưng IGBT bị chập (điện trở giảm sâu), tụ gốm 104 song song chân cảm biến bị rò, hoặc IGBT nóng thật.',
     check: [
       'Rút giắc cảm biến lưng IGBT đo nguội: chuẩn ~100 kΩ @ 25°C (nếu < 10 kΩ khi nguội là chập cảm biến).',
       'Đo trực tiếp 2 lỗ cắm cảm biến trên bo (đã rút giắc): nếu bị chập thấp là rò tụ gốm lọc 104 hoặc chết chân ADC của VXL.',
     ],
   },
   {
-    code: 'E6', title: 'Cảm biến mặt kính quá nóng (Đáy nồi khô / Cạn nước) hoặc Lỗi quạt',
-    cause: 'Nồi đun cạn nước, quạt tản nhiệt kẹt không quay, hoặc cảm biến mặt kính giảm trị số bất thường.',
+    code: 'E6',
+    title: 'Cảm biến mặt kính quá nóng (Đáy nồi khô / Cạn nước) hoặc Lỗi quạt',
+    cause:
+      'Nồi đun cạn nước, quạt tản nhiệt kẹt không quay, hoặc cảm biến mặt kính giảm trị số bất thường.',
     check: [
       'Để bếp nguội hẳn 15 phút rồi bật lại.',
       'Kiểm tra quạt 18V (đo điện áp cấp quạt khi nhấn mở bếp; kiểm tra transistor S8050 lái quạt).',
@@ -66,8 +79,10 @@ export const INDUCTION_ERRORS = [
     ],
   },
   {
-    code: 'E7 / E8', title: 'Lỗi cảm biến nhiệt / Mất giao tiếp bo phím hoặc Lỗi nguồn phụ',
-    cause: 'Tùy hãng (Midea/Sunhouse/Bosch): hở cảm biến IGBT, ẩm bo phím cảm ứng, hoặc sụt áp nguồn 5V/18V.',
+    code: 'E7 / E8',
+    title: 'Lỗi cảm biến nhiệt / Mất giao tiếp bo phím hoặc Lỗi nguồn phụ',
+    cause:
+      'Tùy hãng (Midea/Sunhouse/Bosch): hở cảm biến IGBT, ẩm bo phím cảm ứng, hoặc sụt áp nguồn 5V/18V.',
     check: [
       'Vệ sinh, sấy khô bo phím hiển thị và dây cáp nối lên bo công suất.',
       'Đo chuẩn 2 mức nguồn phụ từ VIPER12A/22A: +18V (không sụt dưới 16.5V) và +5.0V ổn định.',
@@ -78,8 +93,10 @@ export const INDUCTION_ERRORS = [
 
 export const WELDER_FAULTS = [
   {
-    code: 'OC (Đèn đỏ)', title: 'Báo đèn vàng/đỏ OC (Quá dòng / Quá nhiệt) — Không hàn được',
-    cause: 'Chập dàn diode xung đầu ra (D92-02), hỏng công tắc nhiệt 75–85°C, chết 1 nhánh IGBT/MOSFET, hoặc lỗi mạch bảo vệ quá dòng kéo chân Shutdown (chân 10 SG3525 / chân 16 UC3846) lên mức cao.',
+    code: 'OC (Đèn đỏ)',
+    title: 'Báo đèn vàng/đỏ OC (Quá dòng / Quá nhiệt) — Không hàn được',
+    cause:
+      'Chập dàn diode xung đầu ra (D92-02), hỏng công tắc nhiệt 75–85°C, chết 1 nhánh IGBT/MOSFET, hoặc lỗi mạch bảo vệ quá dòng kéo chân Shutdown (chân 10 SG3525 / chân 16 UC3846) lên mức cao.',
     check: [
       'Rút giắc công tắc nhiệt (gắn trên tản nhiệt diode/IGBT) để loại trừ lỗi quá nhiệt giả.',
       'Đo nguội cọc hàn (+ / -) bằng thang Diode: nếu chập thông 2 chiều (0.00V) → tháo kiểm tra ngay dàn diode xung đầu ra D92-02 / MUR3020!',
@@ -88,8 +105,10 @@ export const WELDER_FAULTS = [
     ],
   },
   {
-    code: 'NO-OUT', title: 'Bật máy quạt chạy bình thường nhưng Không có điện áp ra cọc hàn (0V)',
-    cause: 'Mất xung PWM từ bo khiển (SG3525/UC3846), hỏng cặp MOSFET kích chia xung (IRFZ24N/IRF9Z24N), đứt cuộn dây biến áp chia xung, hoặc mất nguồn 310VDC (hỏng rơ-le khởi động mềm / đứt trở PTC).',
+    code: 'NO-OUT',
+    title: 'Bật máy quạt chạy bình thường nhưng Không có điện áp ra cọc hàn (0V)',
+    cause:
+      'Mất xung PWM từ bo khiển (SG3525/UC3846), hỏng cặp MOSFET kích chia xung (IRFZ24N/IRF9Z24N), đứt cuộn dây biến áp chia xung, hoặc mất nguồn 310VDC (hỏng rơ-le khởi động mềm / đứt trở PTC).',
     check: [
       'Đo điện áp 310VDC trên tụ lọc nguồn chính (cẩn thận giật!). Nếu 0V: kiểm tra công tắc nguồn, cầu diode GBJ2510/KBPC3510, điện trở mồi PTC và rơ-le 24V.',
       'Đo nguồn nuôi bo khiển: +15V / -15V (từ 7815/7915) và +24V từ nguồn xung UC3842/3843.',
@@ -98,8 +117,10 @@ export const WELDER_FAULTS = [
     ],
   },
   {
-    code: 'BLOW-IGBT', title: 'Đóng điện 220V là Nổ IGBT / MOSFET công suất ngay lập tức',
-    cause: 'Xung kích 4 nhánh cực Gate bị lệch pha/mất xung 1 nhánh (cháy trở Gate 5.1–22Ω, chập diode 4148, chập biến áp chia xung), hoặc chập thứ cấp (dàn diode D92-02 / biến áp chính chập vòng).',
+    code: 'BLOW-IGBT',
+    title: 'Đóng điện 220V là Nổ IGBT / MOSFET công suất ngay lập tức',
+    cause:
+      'Xung kích 4 nhánh cực Gate bị lệch pha/mất xung 1 nhánh (cháy trở Gate 5.1–22Ω, chập diode 4148, chập biến áp chia xung), hoặc chập thứ cấp (dàn diode D92-02 / biến áp chính chập vòng).',
     check: [
       'TUYỆT ĐỐI chưa hàn IGBT mới vội! Cấp nguồn 24V nuôi riêng bo khiển trước.',
       'Đo kiểm tra tất cả điện trở cực Gate (5.1Ω – 22Ω), diode xung 4148/SS14 và tụ lọc trên cả 4 cụm kích Gate — phải cân trị số tuyệt đối.',
@@ -108,8 +129,10 @@ export const WELDER_FAULTS = [
     ],
   },
   {
-    code: 'WEAK', title: 'Hàn rất yếu, dính que, không chỉnh được dòng hàn',
-    cause: 'Chiết áp chỉnh dòng (1kΩ / 10kΩ) bị mòn/đứt, hỏng nguồn phụ ±15V, hỏng IC Op-Amp TL084/LM324, hoặc tụ lọc nguồn 310V (470µF 400V) bị khô sụt áp mạnh khi kéo hồ quang.',
+    code: 'WEAK',
+    title: 'Hàn rất yếu, dính que, không chỉnh được dòng hàn',
+    cause:
+      'Chiết áp chỉnh dòng (1kΩ / 10kΩ) bị mòn/đứt, hỏng nguồn phụ ±15V, hỏng IC Op-Amp TL084/LM324, hoặc tụ lọc nguồn 310V (470µF 400V) bị khô sụt áp mạnh khi kéo hồ quang.',
     check: [
       'Đo chiết áp chỉnh dòng hàn (xoay đều từ 0 đến max xem có bị nhảy/đứt quãng không).',
       'Đo dung lượng dàn tụ lọc 470µF/400V (nếu máy dùng lâu tụ khô còn < 150µF sẽ hàn cực yếu).',
@@ -118,8 +141,10 @@ export const WELDER_FAULTS = [
     ],
   },
   {
-    code: 'NO-24V', title: 'Mất nguồn hoàn toàn (Quạt không quay, đèn không sáng)',
-    cause: 'Chết mạch nguồn phụ 24V (IC UC3842/3843/VIPER22A/TOP224, MOSFET 4N90/K3878), đứt điện trở cầu chì 22Ω 2W hoặc điện trở mồi khởi động 100k–200kΩ.',
+    code: 'NO-24V',
+    title: 'Mất nguồn hoàn toàn (Quạt không quay, đèn không sáng)',
+    cause:
+      'Chết mạch nguồn phụ 24V (IC UC3842/3843/VIPER22A/TOP224, MOSFET 4N90/K3878), đứt điện trở cầu chì 22Ω 2W hoặc điện trở mồi khởi động 100k–200kΩ.',
     check: [
       'Đo điện áp 310VDC đã tới đầu biến áp nguồn phụ 24V chưa.',
       'Kiểm tra điện trở cầu chì (10–22Ω), MOSFET nguồn phụ (thường 4N90 / 2N60), trở cảm biến dòng chân S (1–2.2Ω).',

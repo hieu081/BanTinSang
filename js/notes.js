@@ -8,8 +8,10 @@ export const LOG_TAGS = ['#Ý_tưởng', '#Mua_linh_kiện', '#Bug_cần_fix'];
 const LOG_TAG_CLS = { '#Ý_tưởng': 'cyan', '#Mua_linh_kiện': 'green', '#Bug_cần_fix': 'red' };
 const BM_TAG_CLS = { '#Nhúng': 'cyan', '#CơKhí': 'amber', '#ĐồÁn': 'green', '#Robotics': 'purple' };
 
-const TRASH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg>';
-const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg>';
+const TRASH =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg>';
+const CHECK =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg>';
 
 /* ---------- Bookmarks ---------- */
 export const getBookmarks = () => store.get('bookmarks', []);
@@ -24,13 +26,21 @@ function saveBookmarks(list) {
 export function addBookmark(item, tag) {
   const list = getBookmarks().filter((b) => b.id !== item.id);
   list.unshift({
-    id: item.id, title: item.title, link: item.link, source: item.source,
-    desc: item.desc || '', tag, savedAt: Date.now(), kind: item.kind || 'rss',
+    id: item.id,
+    title: item.title,
+    link: item.link,
+    source: item.source,
+    desc: item.desc || '',
+    tag,
+    savedAt: Date.now(),
+    kind: item.kind || 'rss',
   });
   saveBookmarks(list);
 }
 
-export function removeBookmark(id) { saveBookmarks(getBookmarks().filter((b) => b.id !== id)); }
+export function removeBookmark(id) {
+  saveBookmarks(getBookmarks().filter((b) => b.id !== id));
+}
 
 export function openBookmarkDialog(item) {
   return new Promise((resolve) => {
@@ -50,14 +60,25 @@ export function openBookmarkDialog(item) {
           <button class="btn ghost" data-act="cancel">Hủy</button>
         </div>
       </div>`;
-    const close = (changed) => { wrap.remove(); resolve(changed); };
+    const close = (changed) => {
+      wrap.remove();
+      resolve(changed);
+    };
     wrap.addEventListener('click', (e) => {
       if (e.target === wrap) return close(false);
       const t = e.target.closest('[data-tag]');
-      if (t) { addBookmark(item, t.dataset.tag); toast(`Đã lưu với nhãn ${t.dataset.tag}`); return close(true); }
+      if (t) {
+        addBookmark(item, t.dataset.tag);
+        toast(`Đã lưu với nhãn ${t.dataset.tag}`);
+        return close(true);
+      }
       const a = e.target.closest('[data-act]');
       if (!a) return;
-      if (a.dataset.act === 'remove') { removeBookmark(item.id); toast('Đã bỏ lưu'); return close(true); }
+      if (a.dataset.act === 'remove') {
+        removeBookmark(item.id);
+        toast('Đã bỏ lưu');
+        return close(true);
+      }
       close(false);
     });
     document.body.appendChild(wrap);
@@ -85,22 +106,32 @@ export function renderBookmarks() {
       ${BM_TAGS.map((t) => `<button class="chip${bmFilter === t ? ' active' : ''}" data-bmf="${t}">${t} <span class="count">${count(t)}</span></button>`).join('')}
     </div>
     <div class="card">
-      ${list.length ? `<ul class="list">${list.map((b) => `
+      ${
+        list.length
+          ? `<ul class="list">${list
+              .map(
+                (b) => `
         <li class="list-item">
           <div class="body">
             <a class="title" href="${esc(b.link)}" target="_blank" rel="noopener noreferrer">${esc(b.title)}</a>
             <div class="meta"><span class="tag ${BM_TAG_CLS[b.tag] || ''}">${esc(b.tag)}</span><span>${esc(b.source || '')}</span><span class="mono">${esc(timeAgo(b.savedAt))}</span></div>
           </div>
           <button class="del-btn" data-bmdel="${b.id}" aria-label="Xóa bookmark">${TRASH}</button>
-        </li>`).join('')}</ul>`
-        : '<div class="empty"><span class="big">🔖</span>Chưa có bài nào khớp. Bấm biểu tượng 🔖 trên thẻ tin ở tab "Tin kỹ thuật" để lưu.</div>'}
+        </li>`,
+              )
+              .join('')}</ul>`
+          : '<div class="empty"><span class="big">🔖</span>Chưa có bài nào khớp. Bấm biểu tượng 🔖 trên thẻ tin ở tab "Tin kỹ thuật" để lưu.</div>'
+      }
     </div>
     ${all.length ? '<button class="btn block" id="bm-copy">📋 Copy Markdown danh sách đã lưu</button>' : ''}`;
 }
 
 /* ---------- Lab Log & Sổ tay BOM ---------- */
 const getLogs = () => store.get('labLog', []);
-const saveLogs = (l) => { store.set('labLog', l); renderLog(); };
+const saveLogs = (l) => {
+  store.set('labLog', l);
+  renderLog();
+};
 let logTag = store.get('labLogTag', LOG_TAGS[0]);
 let logFilter = 'all';
 
@@ -110,7 +141,10 @@ export function addLog(text, tag = logTag, { qty = null, price = null } = {}) {
   const list = getLogs();
   const entry = {
     id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
-    text: t, tag, done: false, ts: Date.now(),
+    text: t,
+    tag,
+    done: false,
+    ts: Date.now(),
   };
   if (tag === '#Mua_linh_kiện') {
     const q = Number.isFinite(qty) && qty > 0 ? qty : null;
@@ -159,15 +193,18 @@ export function logsToMarkdown(list = getLogs()) {
 }
 
 export function bookmarksToMarkdown(list = getBookmarks()) {
-  return `## Bài viết đã lưu — ${new Date().toLocaleDateString('vi-VN')}\n\n${
-    list.map((b) => `- [${b.title.replace(/[[\]]/g, '')}](${b.link}) — ${b.source || ''} ${b.tag}`).join('\n')}\n`;
+  return `## Bài viết đã lưu — ${new Date().toLocaleDateString('vi-VN')}\n\n${list
+    .map((b) => `- [${b.title.replace(/[[\]]/g, '')}](${b.link}) — ${b.source || ''} ${b.tag}`)
+    .join('\n')}\n`;
 }
 
 export function renderLog() {
   const pane = $('#pane-log');
   if (!pane) return;
   const all = getLogs();
-  const list = all.filter((l) => logFilter === 'all' || (logFilter === 'open' ? !l.done : l.tag === logFilter));
+  const list = all.filter(
+    (l) => logFilter === 'all' || (logFilter === 'open' ? !l.done : l.tag === logFilter),
+  );
   const openN = all.filter((l) => !l.done).length;
   const bom = bomTotal(all);
   const isBomTag = logTag === '#Mua_linh_kiện';
@@ -190,7 +227,9 @@ export function renderLog() {
         </div>
       </form>
     </div>
-    ${bom.total > 0 ? `
+    ${
+      bom.total > 0
+        ? `
       <div class="card" style="padding:10px 14px">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
           <div><div class="tiny muted" style="text-transform:uppercase;letter-spacing:.06em">Dự toán BOM đồ án</div>
@@ -198,18 +237,26 @@ export function renderLog() {
           <div style="text-align:right"><div class="tiny muted">Chưa mua</div>
             <div class="mono" style="font-size:14px;color:var(--amber)">${Math.round(bom.pending).toLocaleString('vi-VN')} ₫</div></div>
         </div>
-      </div>` : ''}
+      </div>`
+        : ''
+    }
     <div class="chip-scroll" style="margin-bottom:8px">
       <button class="chip${logFilter === 'all' ? ' active' : ''}" data-lf="all">Tất cả <span class="count">${all.length}</span></button>
       <button class="chip${logFilter === 'open' ? ' active' : ''}" data-lf="open">Chưa xong <span class="count">${openN}</span></button>
       ${LOG_TAGS.map((t) => `<button class="chip${logFilter === t ? ' active' : ''}" data-lf="${t}">${t} <span class="count">${all.filter((l) => l.tag === t).length}</span></button>`).join('')}
     </div>
     <div class="card">
-      ${list.length ? `<ul class="list" id="log-list">${list.map((l) => {
-        const sub = l.tag === '#Mua_linh_kiện' && l.price > 0
-          ? `<span class="tag green mono">${l.qty || 1} × ${Math.round(l.price).toLocaleString('vi-VN')}₫ = ${Math.round((l.qty || 1) * l.price).toLocaleString('vi-VN')}₫</span>`
-          : (l.qty > 1 ? `<span class="tag mono">SL: ${l.qty}</span>` : '');
-        return `
+      ${
+        list.length
+          ? `<ul class="list" id="log-list">${list
+              .map((l) => {
+                const sub =
+                  l.tag === '#Mua_linh_kiện' && l.price > 0
+                    ? `<span class="tag green mono">${l.qty || 1} × ${Math.round(l.price).toLocaleString('vi-VN')}₫ = ${Math.round((l.qty || 1) * l.price).toLocaleString('vi-VN')}₫</span>`
+                    : l.qty > 1
+                      ? `<span class="tag mono">SL: ${l.qty}</span>`
+                      : '';
+                return `
         <li class="list-item${l.done ? ' done' : ''}" data-lid="${l.id}">
           <button class="check${l.done ? ' on' : ''}" data-ldone="${l.id}" aria-label="${l.done ? 'Bỏ hoàn thành' : 'Đánh dấu hoàn thành'}">${CHECK}</button>
           <div class="body">
@@ -218,8 +265,10 @@ export function renderLog() {
           </div>
           <button class="del-btn" data-ldel="${l.id}" aria-label="Xóa ghi chú">${TRASH}</button>
         </li>`;
-      }).join('')}</ul>`
-        : '<div class="empty"><span class="big">📝</span>Chưa có ghi chú nào.</div>'}
+              })
+              .join('')}</ul>`
+          : '<div class="empty"><span class="big">📝</span>Chưa có ghi chú nào.</div>'
+      }
     </div>
     <div class="btn-row">
       <button class="btn" id="log-copy" ${all.length ? '' : 'disabled'}>📋 Copy Markdown (kèm bảng BOM)</button>
@@ -229,7 +278,10 @@ export function renderLog() {
 
 /* ---------- Sổ theo dõi Sửa máy & Bảo hành ---------- */
 const getRepairs = () => store.get('repairs', []);
-const saveRepairs = (l) => { store.set('repairs', l); renderRepairs(); };
+const saveRepairs = (l) => {
+  store.set('repairs', l);
+  renderRepairs();
+};
 let repFilter = 'all';
 
 function warrantyEndTs(ts, months) {
@@ -245,7 +297,10 @@ export function renderRepairs() {
   const now = Date.now();
   const list = all.filter((r) => {
     if (repFilter === 'open') return !r.delivered;
-    if (repFilter === 'warranty') return r.delivered && r.warrantyM > 0 && warrantyEndTs(r.deliveredAt || r.ts, r.warrantyM) > now;
+    if (repFilter === 'warranty')
+      return (
+        r.delivered && r.warrantyM > 0 && warrantyEndTs(r.deliveredAt || r.ts, r.warrantyM) > now
+      );
     return true;
   });
   const totalDone = all.filter((r) => r.delivered).reduce((s, r) => s + (r.price || 0), 0);
@@ -271,7 +326,9 @@ export function renderRepairs() {
         <button class="btn primary block" type="submit">＋ Thêm vào sổ sửa máy</button>
       </form>
     </div>
-    ${totalDone > 0 ? `
+    ${
+      totalDone > 0
+        ? `
       <div class="card" style="padding:10px 14px">
         <div style="display:flex;justify-content:space-between;align-items:center">
           <div><div class="tiny muted" style="text-transform:uppercase;letter-spacing:.06em">Tổng thu đã giao</div>
@@ -279,21 +336,28 @@ export function renderRepairs() {
           <div style="text-align:right"><div class="tiny muted">Tổng đơn</div>
             <div class="mono" style="font-size:15px">${all.length} máy</div></div>
         </div>
-      </div>` : ''}
+      </div>`
+        : ''
+    }
     <div class="chip-scroll" style="margin-bottom:8px">
       <button class="chip${repFilter === 'all' ? ' active' : ''}" data-rf="all">Tất cả <span class="count">${all.length}</span></button>
       <button class="chip${repFilter === 'open' ? ' active' : ''}" data-rf="open">Đang sửa <span class="count">${openN}</span></button>
       <button class="chip${repFilter === 'warranty' ? ' active' : ''}" data-rf="warranty">Còn bảo hành</button>
     </div>
     <div class="card">
-      ${list.length ? `<ul class="list">${list.map((r) => {
-        const endTs = warrantyEndTs(r.deliveredAt || r.ts, r.warrantyM);
-        const wBadge = !r.delivered
-          ? '<span class="tag amber">Đang sửa</span>'
-          : (r.warrantyM > 0
-            ? (endTs > now ? `<span class="tag green">Còn BH đến ${new Date(endTs).toLocaleDateString('vi-VN')}</span>` : '<span class="tag">Hết BH</span>')
-            : '<span class="tag">Đã giao</span>');
-        return `
+      ${
+        list.length
+          ? `<ul class="list">${list
+              .map((r) => {
+                const endTs = warrantyEndTs(r.deliveredAt || r.ts, r.warrantyM);
+                const wBadge = !r.delivered
+                  ? '<span class="tag amber">Đang sửa</span>'
+                  : r.warrantyM > 0
+                    ? endTs > now
+                      ? `<span class="tag green">Còn BH đến ${new Date(endTs).toLocaleDateString('vi-VN')}</span>`
+                      : '<span class="tag">Hết BH</span>'
+                    : '<span class="tag">Đã giao</span>';
+                return `
         <li class="list-item${r.delivered ? ' done' : ''}">
           <button class="check${r.delivered ? ' on' : ''}" data-rdone="${r.id}" aria-label="Đánh dấu đã giao">${CHECK}</button>
           <div class="body">
@@ -308,15 +372,20 @@ export function renderRepairs() {
           </div>
           <button class="del-btn" data-rdel="${r.id}" aria-label="Xóa đơn">${TRASH}</button>
         </li>`;
-      }).join('')}</ul>`
-        : '<div class="empty"><span class="big">📋</span>Chưa có đơn sửa máy nào.</div>'}
+              })
+              .join('')}</ul>`
+          : '<div class="empty"><span class="big">📋</span>Chưa có đơn sửa máy nào.</div>'
+      }
     </div>`;
 }
 
 /* ---------- Sổ tay "Pan bệnh đã sửa" (Personal Repair Wiki) ---------- */
 const PAN_CATS = ['Bếp từ', 'Máy hàn', 'Nguồn xung', 'Khác'];
 const getPans = () => store.get('panWiki', []);
-const savePans = (l) => { store.set('panWiki', l); renderPans(); };
+const savePans = (l) => {
+  store.set('panWiki', l);
+  renderPans();
+};
 let panCat = 'Bếp từ';
 let panFilter = 'all';
 let panQuery = '';
@@ -349,7 +418,11 @@ export function renderPans() {
       ${PAN_CATS.map((c) => `<button class="chip${panFilter === c ? ' active' : ''}" data-pf="${c}">${c} <span class="count">${all.filter((x) => x.cat === c).length}</span></button>`).join('')}
     </div>
     <div class="card">
-      ${list.length ? `<ul class="list">${list.map((p) => `
+      ${
+        list.length
+          ? `<ul class="list">${list
+              .map(
+                (p) => `
         <li class="list-item">
           <div class="body">
             <div class="title">${esc(p.symptom)}</div>
@@ -357,8 +430,11 @@ export function renderPans() {
             <div class="meta"><span class="tag cyan">${esc(p.cat)}</span><span class="mono">${esc(fmtDateTime(p.ts))}</span></div>
           </div>
           <button class="del-btn" data-pdel="${p.id}" aria-label="Xóa pan">${TRASH}</button>
-        </li>`).join('')}</ul>`
-        : '<div class="empty"><span class="big">📒</span>Chưa có pan bệnh nào. Mỗi lần sửa xong 1 ca khó hãy lưu lại để lần sau xử lý trong 30 giây!</div>'}
+        </li>`,
+              )
+              .join('')}</ul>`
+          : '<div class="empty"><span class="big">📒</span>Chưa có pan bệnh nào. Mỗi lần sửa xong 1 ca khó hãy lưu lại để lần sau xử lý trong 30 giây!</div>'
+      }
     </div>`;
 }
 
@@ -393,14 +469,22 @@ export function init() {
       return;
     }
     const f = e.target.closest('[data-lf]');
-    if (f) { logFilter = f.dataset.lf; renderLog(); return; }
+    if (f) {
+      logFilter = f.dataset.lf;
+      renderLog();
+      return;
+    }
     const d = e.target.closest('[data-ldone]');
     if (d) {
       saveLogs(getLogs().map((l) => (l.id === d.dataset.ldone ? { ...l, done: !l.done } : l)));
       return;
     }
     const del = e.target.closest('[data-ldel]');
-    if (del) { saveLogs(getLogs().filter((l) => l.id !== del.dataset.ldel)); toast('Đã xóa ghi chú'); return; }
+    if (del) {
+      saveLogs(getLogs().filter((l) => l.id !== del.dataset.ldel));
+      toast('Đã xóa ghi chú');
+      return;
+    }
     if (e.target.closest('#log-copy')) {
       const ok = await copyText(logsToMarkdown());
       toast(ok ? 'Đã copy Markdown — dán vào Notion / Obsidian / GitHub' : 'Không copy được');
@@ -408,7 +492,11 @@ export function init() {
     }
     if (e.target.closest('#bom-ai-gen')) {
       const desc = ($('#log-text')?.value || '').trim();
-      if (!desc) { toast('Nhập mô tả đồ án vào ô trên trước (VD: Xe tự cân bằng STM32)'); $('#log-text')?.focus(); return; }
+      if (!desc) {
+        toast('Nhập mô tả đồ án vào ô trên trước (VD: Xe tự cân bằng STM32)');
+        $('#log-text')?.focus();
+        return;
+      }
       const btn = $('#bom-ai-gen');
       btn.disabled = true;
       btn.textContent = '🤖 Đang lập BOM…';
@@ -419,9 +507,14 @@ Chỉ trả về JSON mảng thuần túy, KHÔNG markdown, KHÔNG giải thích
         const raw = await callGemini(getSettings().geminiKey, prompt);
         const m = raw.match(/\[[\s\S]*\]/);
         const arr = JSON.parse(m ? m[0] : raw);
-        if (!Array.isArray(arr) || !arr.length) throw new Error('Không phân tích được danh sách BOM');
+        if (!Array.isArray(arr) || !arr.length)
+          throw new Error('Không phân tích được danh sách BOM');
         arr.slice(0, 10).forEach((x) => {
-          if (x?.name) addLog(String(x.name), '#Mua_linh_kiện', { qty: Number(x.qty) || 1, price: Number(x.price) || 0 });
+          if (x?.name)
+            addLog(String(x.name), '#Mua_linh_kiện', {
+              qty: Number(x.qty) || 1,
+              price: Number(x.price) || 0,
+            });
         });
         toast(`🤖 Đã thêm ${Math.min(10, arr.length)} linh kiện vào BOM!`);
       } catch (err) {
@@ -440,14 +533,25 @@ Chỉ trả về JSON mảng thuần túy, KHÔNG markdown, KHÔNG giải thích
       const pos = e.target.selectionStart;
       renderBookmarks();
       const inp = $('#bm-search');
-      if (inp) { inp.focus(); inp.setSelectionRange(pos, pos); }
+      if (inp) {
+        inp.focus();
+        inp.setSelectionRange(pos, pos);
+      }
     }
   });
   $('#pane-bookmarks').addEventListener('click', async (e) => {
     const f = e.target.closest('[data-bmf]');
-    if (f) { bmFilter = f.dataset.bmf; renderBookmarks(); return; }
+    if (f) {
+      bmFilter = f.dataset.bmf;
+      renderBookmarks();
+      return;
+    }
     const del = e.target.closest('[data-bmdel]');
-    if (del) { removeBookmark(del.dataset.bmdel); toast('Đã xóa khỏi danh sách lưu'); return; }
+    if (del) {
+      removeBookmark(del.dataset.bmdel);
+      toast('Đã xóa khỏi danh sách lưu');
+      return;
+    }
     if (e.target.closest('#bm-copy')) {
       const ok = await copyText(bookmarksToMarkdown());
       toast(ok ? 'Đã copy Markdown danh sách bài' : 'Không copy được');
@@ -460,30 +564,50 @@ Chỉ trả về JSON mảng thuần túy, KHÔNG markdown, KHÔNG giải thích
     e.preventDefault();
     const device = ($('#rep-dev')?.value || '').trim();
     const desc = ($('#rep-desc')?.value || '').trim();
-    if (!device) { toast('Nhập tên máy / khách hàng trước'); return; }
+    if (!device) {
+      toast('Nhập tên máy / khách hàng trước');
+      return;
+    }
     const price = num($('#rep-price')?.value);
     const warrantyM = Number($('#rep-wm')?.value || 0);
     const list = getRepairs();
     list.unshift({
       id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
-      device, desc, price: Number.isFinite(price) ? price : 0, warrantyM,
-      delivered: false, ts: Date.now(), deliveredAt: null,
+      device,
+      desc,
+      price: Number.isFinite(price) ? price : 0,
+      warrantyM,
+      delivered: false,
+      ts: Date.now(),
+      deliveredAt: null,
     });
     saveRepairs(list);
     toast('Đã thêm đơn sửa máy');
   });
   $('#pane-repairs')?.addEventListener('click', async (e) => {
     const f = e.target.closest('[data-rf]');
-    if (f) { repFilter = f.dataset.rf; renderRepairs(); return; }
+    if (f) {
+      repFilter = f.dataset.rf;
+      renderRepairs();
+      return;
+    }
     const d = e.target.closest('[data-rdone]');
     if (d) {
-      saveRepairs(getRepairs().map((r) => (r.id === d.dataset.rdone
-        ? { ...r, delivered: !r.delivered, deliveredAt: !r.delivered ? Date.now() : null }
-        : r)));
+      saveRepairs(
+        getRepairs().map((r) =>
+          r.id === d.dataset.rdone
+            ? { ...r, delivered: !r.delivered, deliveredAt: !r.delivered ? Date.now() : null }
+            : r,
+        ),
+      );
       return;
     }
     const del = e.target.closest('[data-rdel]');
-    if (del) { saveRepairs(getRepairs().filter((r) => r.id !== del.dataset.rdel)); toast('Đã xóa đơn'); return; }
+    if (del) {
+      saveRepairs(getRepairs().filter((r) => r.id !== del.dataset.rdel));
+      toast('Đã xóa đơn');
+      return;
+    }
     const z = e.target.closest('[data-rzalo]');
     if (z) {
       const r = getRepairs().find((x) => x.id === z.dataset.rzalo);
@@ -492,9 +616,13 @@ Chỉ trả về JSON mảng thuần túy, KHÔNG markdown, KHÔNG giải thích
         `📋 THÔNG BÁO SỬA CHỮA — ${r.device}`,
         r.desc ? `• Nội dung: ${r.desc}` : '',
         r.price ? `• Chi phí: ${Math.round(r.price).toLocaleString('vi-VN')} ₫` : '',
-        r.warrantyM ? `• Bảo hành: ${r.warrantyM} tháng (từ ${new Date(r.deliveredAt || Date.now()).toLocaleDateString('vi-VN')})` : '',
+        r.warrantyM
+          ? `• Bảo hành: ${r.warrantyM} tháng (từ ${new Date(r.deliveredAt || Date.now()).toLocaleDateString('vi-VN')})`
+          : '',
         'Cảm ơn anh/chị đã tin tưởng!',
-      ].filter(Boolean).join('\n');
+      ]
+        .filter(Boolean)
+        .join('\n');
       const ok = await copyText(msg);
       toast(ok ? 'Đã copy phiếu — dán gửi Zalo cho khách!' : 'Không copy được');
     }
@@ -506,11 +634,17 @@ Chỉ trả về JSON mảng thuần túy, KHÔNG markdown, KHÔNG giải thích
     e.preventDefault();
     const symptom = ($('#pan-sym')?.value || '').trim();
     const fix = ($('#pan-fix')?.value || '').trim();
-    if (!symptom || !fix) { toast('Nhập đủ triệu chứng và cách sửa đã thành công'); return; }
+    if (!symptom || !fix) {
+      toast('Nhập đủ triệu chứng và cách sửa đã thành công');
+      return;
+    }
     const list = getPans();
     list.unshift({
       id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
-      cat: panCat, symptom, fix, ts: Date.now(),
+      cat: panCat,
+      symptom,
+      fix,
+      ts: Date.now(),
     });
     savePans(list);
     toast('Đã lưu vào kho Pan bệnh!');
@@ -521,7 +655,10 @@ Chỉ trả về JSON mảng thuần túy, KHÔNG markdown, KHÔNG giải thích
       const pos = e.target.selectionStart;
       renderPans();
       const inp = $('#pan-search');
-      if (inp) { inp.focus(); inp.setSelectionRange(pos, pos); }
+      if (inp) {
+        inp.focus();
+        inp.setSelectionRange(pos, pos);
+      }
     }
   });
   $('#pane-pans')?.addEventListener('click', (e) => {
@@ -532,8 +669,15 @@ Chỉ trả về JSON mảng thuần túy, KHÔNG markdown, KHÔNG giải thích
       return;
     }
     const f = e.target.closest('[data-pf]');
-    if (f) { panFilter = f.dataset.pf; renderPans(); return; }
+    if (f) {
+      panFilter = f.dataset.pf;
+      renderPans();
+      return;
+    }
     const del = e.target.closest('[data-pdel]');
-    if (del) { savePans(getPans().filter((p) => p.id !== del.dataset.pdel)); toast('Đã xóa pan bệnh'); }
+    if (del) {
+      savePans(getPans().filter((p) => p.id !== del.dataset.pdel));
+      toast('Đã xóa pan bệnh');
+    }
   });
 }

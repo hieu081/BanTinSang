@@ -1,0 +1,4 @@
+import { defineConfig } from '@playwright/test';
+import { resolve } from 'node:path';
+process.env.PLAYWRIGHT_BROWSERS_PATH = resolve('.browsers');
+export default defineConfig({testDir:'./tests/e2e',workers:1,timeout:30000,outputDir:'reports/test-results',reporter:[['list'],['html',{outputFolder:'reports/playwright',open:'never'}]],use:{baseURL:'http://127.0.0.1:8765',browserName:'chromium',headless:true,screenshot:'only-on-failure',trace:'retain-on-failure'},projects:[{name:'desktop',use:{viewport:{width:1280,height:800}}},{name:'mobile',use:{viewport:{width:390,height:844},isMobile:true,hasTouch:true}}]});
