@@ -8,12 +8,18 @@ const synth = typeof window !== 'undefined' ? window.speechSynthesis : null;
 const GEMINI_TTS_MODELS = ['gemini-2.5-flash-preview-tts', 'gemini-2.5-pro-preview-tts'];
 
 export const GEMINI_VOICES = [
-  { id: 'gemini:Aoede', label: '✨ Aoede · Gemini người thật (Nữ ấm áp · ~5s)' },
-  { id: 'gemini:Kore', label: '✨ Kore · Gemini người thật (Nữ rõ chữ · ~5s)' },
-  { id: 'gemini:Puck', label: '✨ Puck · Gemini người thật (Nam tự nhiên · ~5s)' },
-  { id: 'gemini:Charon', label: '✨ Charon · Gemini người thật (Nam trầm · ~5s)' },
-  { id: 'gemini:Sulafat', label: '✨ Sulafat · Gemini người thật (Nữ dịu dàng · ~5s)' },
+  { id: 'gemini:Aoede', label: '🎧 Aoede · Nữ ấm áp (Studio Gemini)' },
+  { id: 'gemini:Kore', label: '🎧 Kore · Nữ rõ chữ (Studio Gemini)' },
+  { id: 'gemini:Leda', label: '🎧 Leda · Nữ trẻ trung (Studio Gemini)' },
+  { id: 'gemini:Zephyr', label: '🎧 Zephyr · Nữ sáng rõ (Studio Gemini)' },
+  { id: 'gemini:Sulafat', label: '🎧 Sulafat · Nữ dịu dàng (Studio Gemini)' },
+  { id: 'gemini:Puck', label: '🎧 Puck · Nam tự nhiên (Studio Gemini)' },
+  { id: 'gemini:Charon', label: '🎧 Charon · Nam trầm podcast (Studio Gemini)' },
+  { id: 'gemini:Fenrir', label: '🎧 Fenrir · Nam mạnh mẽ (Studio Gemini)' },
 ];
+
+const PREVIEW_SAMPLE =
+  'Xin chào Hiếu, đây là giọng đọc thử cho bản tin Cơ điện tử với mạch STM32, MOSFET và xung PWM.';
 
 let workingGeminiTtsModel = store.get('workingGeminiTtsModel', null);
 let queue = []; // [{ text, display, sel }]
@@ -266,18 +272,34 @@ function cloudAudioUrl(voiceId, cleanText) {
 
 async function fetchServerAudioBlob(voiceId, cleanText) {
   const url = cloudAudioUrl(voiceId, cleanText);
-  const r = await fetchWithTimeout(url, {}, 7000);
+  const r = await fetchWithTimeout(url, {}, 8500);
   if (!r.ok) throw new Error(`TTS HTTP ${r.status}`);
   const srcHdr = r.headers.get('X-TTS-Source') || '';
   const blob = await r.blob();
   if (!blob || blob.size === 0) throw new Error('Audio rỗng');
   const isFallback = srcHdr.startsWith('google-fallback');
   const label = isFallback
-    ? '⚠ Dự phòng Google'
+    ? '⚠ Dự phòng nhanh'
     : srcHdr.startsWith('edge:') || voiceId.startsWith('edge:')
-      ? 'Edge Neural'
-      : 'Google TTS';
+      ? 'Giọng người thật'
+      : 'Cloud Audio';
   return { url: URL.createObjectURL(blob), sourceLabel: label, warn: isFallback };
+}
+
+/** Làm nóng ngầm đoạn mở đầu & câu thử cho giọng Neural miễn phí → bấm Phát/Thử là đọc NGAY (0ms) */
+function warmUpVoice(voiceId = selectedId) {
+  if (!voiceId || !voiceId.startsWith('edge:') || !navigator.onLine || getSettings().saveData4G) {
+    return;
+  }
+  const previewClean = normalizeForViSpeech(PREVIEW_SAMPLE);
+  getOrFetchSegmentAudio(voiceId, previewClean)
+    .then(() => {
+      const firstSeg = buildQueue?.()?.[0];
+      if (firstSeg?.text) {
+        getOrFetchSegmentAudio(voiceId, normalizeForViSpeech(firstSeg.text)).catch(() => {});
+      }
+    })
+    .catch(() => {});
 }
 
 function getOrFetchSegmentAudio(voiceId, cleanText) {
@@ -314,8 +336,12 @@ async function detectCapabilities() {
     if (r.ok) {
       const j = await r.json();
       if (Array.isArray(j.cloudVoices) && j.cloudVoices.length) {
-        cloudVoices = j.cloudVoices.map((v) => ({ ...v, mode: 'server' }));
+        // Loại bỏ giọng Google Translate robotic khỏi danh sách chọn chính (chỉ dùng ẩn khi fallback)
+        cloudVoices = j.cloudVoices
+          .filter((v) => v && v.id && v.id !== 'google:vi')
+          .map((v) => ({ ...v, mode: 'server' }));
         renderVoiceSelect();
+        setTimeout(() => warmUpVoice(selectedId), 1200);
         return;
       }
     }
@@ -386,19 +412,22 @@ function renderVoiceSelect() {
   const sel = $('#tts-voice-select');
   if (!sel) return;
   const hasGeminiKey = Boolean((getSettings().geminiKey || '').trim());
-  // Ưu tiên giọng Cloud nhanh (Google < 0.5s / Edge Neural ~1-2s) làm mặc định thay vì ép Gemini chậm (~5-8s)
-  const sortedCloud = [...cloudVoices].sort((a, b) => {
-    const aFast = a.id.startsWith('google:') ? 0 : a.id.startsWith('edge:') ? 1 : 2;
-    const bFast = b.id.startsWith('google:') ? 0 : b.id.startsWith('edge:') ? 1 : 2;
-    return aFast - bFast;
-  });
+  const neuralVoices = cloudVoices.filter((c) => c.id.startsWith('edge:'));
+  // Chỉ giữ danh sách giọng người thật (8 giọng Neural nhanh + 8 giọng Studio Gemini);
+  // bỏ hẳn giọng Google Translate & giọng robot offline khỏi dropdown khi đã có Cloud (chỉ hiện offline khi mất mạng/không có server)
   const options = [
-    ...sortedCloud.map((c) => ({ id: c.id, label: c.label })),
+    ...neuralVoices.map((c) => ({ id: c.id, label: c.label })),
     ...(hasGeminiKey ? GEMINI_VOICES : []),
-    ...localVoices.map((v) => ({ id: `local:${v.voiceURI}`, label: cleanVoiceLabel(v) })),
   ];
   if (!options.length) {
-    options.push({ id: 'local:default', label: '📱 Giọng tiếng Việt mặc định' });
+    options.push(
+      ...localVoices
+        .slice(0, 2)
+        .map((v) => ({ id: `local:${v.voiceURI}`, label: cleanVoiceLabel(v) })),
+    );
+  }
+  if (!options.length) {
+    options.push({ id: 'local:default', label: '📱 Giọng tiếng Việt dự phòng (Offline)' });
   }
   const exists = options.some((o) => o.id === savedVoiceId);
   selectedId = exists ? savedVoiceId : options[0].id;
@@ -665,13 +694,13 @@ function speakCurrent() {
       .then((entry) => playBlobEntry(entry, cleanText, my, voiceId))
       .catch(() => {
         if (my !== token) return;
-        // Nếu Gemini hoặc Edge lỗi → fallback tức thì sang Google TTS (~0.4s) trước khi xuống giọng máy
-        const fallbackVoice = voiceId === 'google:vi' ? null : 'google:vi';
-        if (fallbackVoice && cloudVoices.some((v) => v.id === fallbackVoice)) {
+        // Nếu giọng Studio Gemini lỗi → fallback sang giọng người thật Hoài My Neural trước khi xuống máy
+        if (voiceId.startsWith('gemini:') && cloudVoices.length) {
+          const fallbackVoice = cloudVoices[0].id;
           fetchServerAudioBlob(fallbackVoice, cleanText)
             .then((entry) =>
               playBlobEntry(
-                { ...entry, sourceLabel: '⚡ Dự phòng Google', warn: true },
+                { ...entry, sourceLabel: '🎙️ Dự phòng Neural', warn: true },
                 cleanText,
                 my,
                 fallbackVoice,
@@ -729,9 +758,7 @@ export function playCustom(items) {
 }
 
 export function previewVoice() {
-  const sample =
-    'Xin chào Hiếu, đây là giọng đọc thử cho bản tin Cơ điện tử với mạch STM32, MOSFET và xung PWM.';
-  start([{ text: sample, display: '🔊 Đang nghe thử giọng đọc…', sel: '#tts-card' }]);
+  start([{ text: PREVIEW_SAMPLE, display: '🔊 Đang nghe thử giọng đọc…', sel: '#tts-card' }]);
 }
 
 export function prev() {
@@ -801,6 +828,7 @@ export function init({ build }) {
     selectedId = savedVoiceId;
     store.set('ttsVoice', savedVoiceId);
     if (playing && !paused) speakCurrent();
+    else warmUpVoice(selectedId);
   });
   window.addEventListener('pagehide', stop);
   setUI();
