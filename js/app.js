@@ -316,38 +316,27 @@ function initIOSBanner() {
   });
 }
 
-/* ---------- Tạo danh sách đọc TTS (kịch bản phát thanh viên tiếng Việt) ---------- */
+/* ---------- Tạo danh sách đọc TTS (ngắn gọn, trực tiếp, không rườm rà) ---------- */
 function buildTTSQueue() {
   const g = greetingInfo();
-  const q = [
-    {
-      text: `${g.title} Mời bạn nghe bản tin kỹ thuật Cơ điện tử hôm nay.`,
-      display: g.title,
-      sel: '#greet',
-    },
-  ];
+  const q = [];
   const wxSegs = telemetry.speech();
-  if (Array.isArray(wxSegs)) wxSegs.forEach((s) => q.push({ ...s, display: s.text }));
-  const top = feeds.topHeadlines(5);
-  if (top.length) {
-    q.push({
-      text: `Chuyển sang điểm tin kỹ thuật. Sau đây là ${top.length} tiêu đề nổi bật nhất.`,
-      display: `${top.length} tiêu đề kỹ thuật nổi bật`,
-      sel: '#today-news-card',
-    });
-    top.forEach((it, i) => {
-      const title = it.titleVi || it.title;
-      q.push({
-        text: `Tin số ${i + 1}, từ ${it.source}: ${title}.`,
-        display: `${i + 1}. ${title}`,
-        sel: `[data-nid="${it.id}"]`,
-      });
-    });
+  if (Array.isArray(wxSegs) && wxSegs.length) {
+    q.push({ text: `${g.title} ${wxSegs[0].text}`, display: wxSegs[0].text, sel: wxSegs[0].sel });
+    for (let i = 1; i < wxSegs.length; i++) {
+      q.push({ ...wxSegs[i], display: wxSegs[i].text });
+    }
+  } else {
+    q.push({ text: g.title, display: g.title, sel: '#greet' });
   }
-  q.push({
-    text: 'Hết bản tin. Chúc Hiếu một ngày làm việc và nghiên cứu hiệu quả!',
-    display: 'Kết thúc bản tin',
-    sel: null,
+  const top = feeds.topHeadlines(5);
+  top.forEach((it, i) => {
+    const title = it.titleVi || it.title;
+    q.push({
+      text: `Tin ${i + 1}: ${title}.`,
+      display: `${i + 1}. ${title}`,
+      sel: `[data-nid="${it.id}"]`,
+    });
   });
   return q;
 }
@@ -412,7 +401,9 @@ function boot() {
 
   // Đồng bộ ngầm theo thứ tự ưu tiên (Thời tiết trước, 9 nguồn tin sau 900ms) để tối ưu tốc độ khởi động trên 4G
   if (!getSettings().saveData4G) {
-    setTimeout(() => telemetry.refresh(false), 120);
+    setTimeout(() => {
+      telemetry.refresh(false).finally(() => tts.warmUp());
+    }, 120);
     setTimeout(() => feeds.refresh(false), 900);
   } else {
     updateSyncLED();

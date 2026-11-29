@@ -1,5 +1,5 @@
 // sw.js — Service Worker: Network-First chỉ cache danh sách trắng App Shell (ASSETS), fallback an toàn khi offline
-const CACHE_NAME = 'mmh-shell-v26';
+const CACHE_NAME = 'mmh-shell-v27';
 const ASSETS = [
   './',
   './index.html',

@@ -19,7 +19,7 @@
     <meta name="referrer" content="strict-origin-when-cross-origin" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: data: https://translate.google.com; connect-src 'self' https://mecha-hub-api.hieuminh0945.workers.dev https://api.open-meteo.com https://air-quality-api.open-meteo.com https://geocoding-api.open-meteo.com https://api.bigdatacloud.net https://open.er-api.com https://api.github.com https://translate.googleapis.com https://generativelanguage.googleapis.com https://api.groq.com https://api.rss2json.com https://api.allorigins.win https://api.codetabs.com; object-src 'none'; base-uri 'self'; form-action 'self'"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: data: https://translate.google.com; connect-src 'self' https://mecha-hub-api.hieuminh0945.workers.dev https://api.open-meteo.com https://air-quality-api.open-meteo.com https://geocoding-api.open-meteo.com https://api.bigdatacloud.net https://open.er-api.com https://api.github.com https://translate.googleapis.com https://generativelanguage.googleapis.com https://api.groq.com https://*.tts.speech.microsoft.com https://api.rss2json.com https://api.allorigins.win https://api.codetabs.com; object-src 'none'; base-uri 'self'; form-action 'self'"
     />
     <link rel="apple-touch-icon" sizes="180x180" href="icons/icon-180.png" />
     <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
@@ -132,23 +132,13 @@
             </button>
           </div>
           <div class="tts-progress"><i id="tts-prog-bar" style="width: 0%"></i></div>
-          <div class="tts-status" id="tts-status">
-            Lời chào · Telemetry thời tiết · 5 tin ưu tiên (tiếng Việt)
-          </div>
+          <div class="tts-status" id="tts-status">Sẵn sàng</div>
           <div class="tts-controls">
             <select
               class="input sm-select"
               id="tts-voice-select"
-              aria-label="Chọn giọng đọc tiếng Việt"
+              aria-label="Chọn giọng đọc"
             ></select>
-            <button
-              class="btn sm"
-              id="tts-test"
-              title="Nghe thử 1 câu mẫu"
-              aria-label="Nghe thử giọng đọc"
-            >
-              🔊 Thử
-            </button>
             <button
               class="btn sm tts-rate"
               id="tts-rate"
@@ -157,11 +147,6 @@
             >
               0.95x
             </button>
-          </div>
-          <div class="tts-tip">
-            💡 <b>8 giọng người thật Neural</b> (Hoài My, Nam Minh, Ava, Emma, Brian, William,
-            Vivienne, Remy) được tải nóng sẵn để phát tức thì + <b>8 giọng Studio Gemini</b>. Tự
-            chuyển offline khi mất mạng.
           </div>
         </div>
 

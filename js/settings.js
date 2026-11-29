@@ -8,6 +8,7 @@ import {
   cloudSync,
   clearCache,
   isValidWorkerUrl,
+  isValidAzureRegion,
   MIN_SYNC_CODE_LEN,
   DEFAULT_FEEDS,
   DEFAULT_LOCATION,
@@ -180,6 +181,34 @@ export function render() {
       <p class="hint">Để <b>Groq trước</b> để mọi tính năng AI (Chẩn đoán, Podcast, Đọc hộ, Tra linh kiện) phản hồi ngay trong ~1 giây không phải chờ Google.</p>
     </div>
 
+    <!-- Giọng đọc tốc độ cao (Azure Speech & FPT.AI — Tùy chọn) -->
+    <div class="card settings-group">
+      <div class="card-head">
+        <div class="card-title">🎙️ Giọng đọc tốc độ cao (Tùy chọn)</div>
+        <span class="tag ${s.azureSpeechKey || s.fptKey ? 'green' : ''}">${s.azureSpeechKey || s.fptKey ? 'Đã cấu hình' : 'Edge miễn phí'}</span>
+      </div>
+      <div class="row">
+        <label class="field"><span>Azure Speech Key (F0 500k ký tự/tháng)</span>
+          <input class="input mono" id="set-azkey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Azure Speech Key…">
+        </label>
+        <button class="btn" id="set-azkey-eye" style="flex:0 0 auto" aria-label="Ẩn/hiện Azure key">👁</button>
+      </div>
+      <label class="field" style="margin-top:8px"><span>Azure Region</span>
+        <input class="input mono" id="set-azregion" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="southeastasia">
+      </label>
+      <div class="row" style="margin-top:8px">
+        <label class="field"><span>FPT.AI Key (Giọng 3 miền VN)</span>
+          <input class="input mono" id="set-fptkey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="FPT.AI API Key…">
+        </label>
+        <button class="btn" id="set-fptkey-eye" style="flex:0 0 auto" aria-label="Ẩn/hiện FPT key">👁</button>
+      </div>
+      <div class="btn-row" style="margin-top:8px">
+        <button class="btn sm primary" id="set-ttskeys-save">Lưu khóa giọng đọc</button>
+        <button class="btn sm danger" id="set-ttskeys-del" ${s.azureSpeechKey || s.fptKey ? '' : 'disabled'}>Xóa</button>
+      </div>
+      <p class="hint">Không nhập vẫn dùng 8 giọng Edge Neural miễn phí. Azure (<code>southeastasia</code>) phản hồi ~250ms.</p>
+    </div>
+
     <!-- Giao diện -->
     <div class="card settings-group">
       <div class="card-head"><div class="card-title">🎨 Giao diện</div></div>
@@ -230,9 +259,15 @@ export function render() {
   // Gán giá trị khóa qua DOM property (không chèn plaintext vào thuộc tính HTML value="...")
   const gInp = $('#set-gkey');
   const qInp = $('#set-groqkey');
+  const azInp = $('#set-azkey');
+  const azRegInp = $('#set-azregion');
+  const fptInp = $('#set-fptkey');
   const sInp = $('#set-synccode');
   if (gInp) gInp.value = s.geminiKey || '';
   if (qInp) qInp.value = s.groqKey || '';
+  if (azInp) azInp.value = s.azureSpeechKey || '';
+  if (azRegInp) azRegInp.value = s.azureSpeechRegion || 'southeastasia';
+  if (fptInp) fptInp.value = s.fptKey || '';
   if (sInp) sInp.value = s.syncCode || '';
 }
 
@@ -448,6 +483,35 @@ export function init() {
     if (btn.id === 'set-groqkey-del') {
       saveSettings({ groqKey: '' });
       toast('Đã xóa Groq API Key');
+      render();
+      return;
+    }
+    if (btn.id === 'set-azkey-eye') {
+      const inp = $('#set-azkey');
+      inp.type = inp.type === 'password' ? 'text' : 'password';
+      return;
+    }
+    if (btn.id === 'set-fptkey-eye') {
+      const inp = $('#set-fptkey');
+      inp.type = inp.type === 'password' ? 'text' : 'password';
+      return;
+    }
+    if (btn.id === 'set-ttskeys-save') {
+      const azureSpeechKey = $('#set-azkey').value.trim();
+      const rawRegion = ($('#set-azregion').value.trim() || 'southeastasia').toLowerCase();
+      if (!isValidAzureRegion(rawRegion)) {
+        toast('Azure Region không hợp lệ (VD: southeastasia, eastasia)');
+        return;
+      }
+      const fptKey = $('#set-fptkey').value.trim();
+      saveSettings({ azureSpeechKey, azureSpeechRegion: rawRegion, fptKey });
+      toast('Đã lưu khóa giọng đọc cục bộ');
+      render();
+      return;
+    }
+    if (btn.id === 'set-ttskeys-del') {
+      saveSettings({ azureSpeechKey: '', fptKey: '' });
+      toast('Đã xóa khóa Azure/FPT');
       render();
       return;
     }

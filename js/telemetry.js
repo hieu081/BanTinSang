@@ -376,11 +376,11 @@ export function init() {
   if (w) renderWeather(w, isFresh(w, 10 * 60e3) ? 'live' : 'stale');
 }
 
-/** Câu tóm tắt telemetry tự nhiên như phát thanh viên cho TTS (kèm dự báo giờ mưa cao nhất trong ngày) */
+/** Tóm tắt thời tiết & độ ẩm ngắn gọn cho TTS */
 export function speech() {
   const w = cacheGet('weather')?.data;
   if (!w) return [];
-  const desc = (WMO[w.code] || ['thời tiết ổn định'])[0].toLowerCase();
+  const desc = (WMO[w.code] || ['ổn định'])[0].toLowerCase();
   const h = humidityLevel(w.rh);
   let peakRainText = '';
   if (Array.isArray(w.hourly) && w.hourly.length) {
@@ -388,19 +388,18 @@ export function speech() {
       .slice(0, 14)
       .reduce((best, s) => (s.rain > (best?.rain ?? -1) ? s : best), null);
     if (peak && peak.rain >= 40) {
-      peakRainText = ` Lưu ý mưa cao nhất khoảng ${peak.rain} phần trăm vào lúc ${Number(peak.hour)} giờ.`;
+      peakRainText = ` Mưa cao nhất ${peak.rain}% lúc ${Number(peak.hour)} giờ.`;
     }
   }
-  const seg1 = `Thời tiết tại ${w.loc.name} lúc này ${desc}, nhiệt độ khoảng ${Math.round(w.t)} độ C. Cả ngày dao động từ ${Math.round(w.tmin)} đến ${Math.round(w.tmax)} độ, khả năng mưa ${Math.round(w.rainMax ?? 0)}%, gió hướng ${windDir(w.windDeg ?? 0)}, ${Math.round(w.wind)} km/h.${peakRainText}`;
-  const aqiText =
-    w.aqi != null
-      ? ` Chỉ số chất lượng không khí AQI ở mức ${Math.round(w.aqi)}, đánh giá ${aqiInfo(w.aqi)
-          .label.replace(/\(.*\)/, '')
-          .trim()
-          .toLowerCase()}.`
-      : '';
-  const humClean = h.title.replace(/&/g, 'và').replace(/\//g, ' và ').replace(/—/g, ', ');
-  const seg2 = `Về môi trường phòng mạch: độ ẩm tương đối ${Math.round(w.rh)}%, điểm sương ${Math.round(w.dew)} độ C. ${humClean}.${aqiText}`;
+  const seg1 = `${w.loc.name} ${Math.round(w.t)} độ, ${desc}, từ ${Math.round(w.tmin)} đến ${Math.round(w.tmax)} độ, mưa ${Math.round(w.rainMax ?? 0)}%.${peakRainText}`;
+  const aqiText = w.aqi != null ? ` AQI ${Math.round(w.aqi)}.` : '';
+  const humNote =
+    h.level === 'danger'
+      ? 'Ẩm cao, cần sấy nhựa và bật tủ chống ẩm.'
+      : h.level === 'warn'
+        ? 'Ẩm trung bình, đậy kín nhựa in.'
+        : 'Độ ẩm ổn định.';
+  const seg2 = `Độ ẩm ${Math.round(w.rh)}%, điểm sương ${Math.round(w.dew)} độ. ${humNote}${aqiText}`;
   return [
     { text: seg1, sel: '#wx-card' },
     { text: seg2, sel: '#hum-card' },

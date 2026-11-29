@@ -140,6 +140,9 @@ export const DEFAULT_SETTINGS = {
   theme: 'dark', // dark | light | system
   geminiKey: '',
   groqKey: '', // Dự phòng siêu nhanh miễn phí từ console.groq.com (chỉ lưu cục bộ)
+  azureSpeechKey: '', // Microsoft Azure Speech F0 miễn phí 500k ký tự/tháng (chỉ lưu cục bộ)
+  azureSpeechRegion: 'southeastasia', // Region gần VN nhất (~250ms)
+  fptKey: '', // FPT.AI Speech v5 giọng 3 miền VN (chỉ lưu cục bộ)
   aiPriority: 'groq', // 'groq' (siêu tốc < 1 giây) | 'gemini'
   workerUrl: isLocalHost ? '' : 'https://mecha-hub-api.hieuminh0945.workers.dev',
   allowPublicProxies: false, // Không gửi nguồn RSS qua proxy công cộng bên thứ ba trừ khi bật thủ công
@@ -151,6 +154,14 @@ export const DEFAULT_SETTINGS = {
 };
 
 const clone = (o) => JSON.parse(JSON.stringify(o));
+
+export function isValidAzureRegion(raw) {
+  return /^[a-z0-9-]{2,32}$/.test(
+    String(raw || '')
+      .trim()
+      .toLowerCase(),
+  );
+}
 
 export function isValidWorkerUrl(raw) {
   const s = String(raw || '')
@@ -262,8 +273,11 @@ function sanitizeSettings(raw, cur = DEFAULT_SETTINGS, { fromRemote = false } = 
   if (typeof src.allowPublicProxies === 'boolean') next.allowPublicProxies = src.allowPublicProxies;
   if (typeof src.ttsRate === 'number' && Number.isFinite(src.ttsRate)) next.ttsRate = src.ttsRate;
   if (typeof src.ttsVoice === 'string') next.ttsVoice = src.ttsVoice.slice(0, 100);
+  if (typeof src.azureSpeechRegion === 'string' && isValidAzureRegion(src.azureSpeechRegion)) {
+    next.azureSpeechRegion = src.azureSpeechRegion.trim().toLowerCase();
+  }
 
-  // Không bao giờ cho phép remote sync ghi đè workerUrl, geminiKey, groqKey, syncCode
+  // Không bao giờ cho phép remote sync ghi đè workerUrl, API keys hay syncCode
   if (!fromRemote) {
     if (typeof src.workerUrl === 'string' && isValidWorkerUrl(src.workerUrl)) {
       next.workerUrl = src.workerUrl.trim().replace(/\/+$/, '');
@@ -271,11 +285,18 @@ function sanitizeSettings(raw, cur = DEFAULT_SETTINGS, { fromRemote = false } = 
     next.geminiKey =
       typeof src.geminiKey === 'string' && src.geminiKey ? src.geminiKey : cur.geminiKey || '';
     next.groqKey = typeof src.groqKey === 'string' && src.groqKey ? src.groqKey : cur.groqKey || '';
+    next.azureSpeechKey =
+      typeof src.azureSpeechKey === 'string' && src.azureSpeechKey
+        ? src.azureSpeechKey
+        : cur.azureSpeechKey || '';
+    next.fptKey = typeof src.fptKey === 'string' && src.fptKey ? src.fptKey : cur.fptKey || '';
     next.syncCode = cur.syncCode || '';
   } else {
     next.workerUrl = cur.workerUrl || '';
     next.geminiKey = cur.geminiKey || '';
     next.groqKey = cur.groqKey || '';
+    next.azureSpeechKey = cur.azureSpeechKey || '';
+    next.fptKey = cur.fptKey || '';
     next.syncCode = cur.syncCode || '';
   }
   return next;
@@ -386,7 +407,14 @@ export function exportAll({ includeKey = false } = {}) {
     if (ALLOWED_IMPORT_KEYS.has(k)) data[k] = store.get(k);
   }
   if (data.settings && !includeKey) {
-    data.settings = { ...data.settings, geminiKey: '', groqKey: '', syncCode: '' };
+    data.settings = {
+      ...data.settings,
+      geminiKey: '',
+      groqKey: '',
+      azureSpeechKey: '',
+      fptKey: '',
+      syncCode: '',
+    };
   }
   return { app: APP_ID, version: 2, exportedAt: new Date().toISOString(), data };
 }
@@ -508,6 +536,8 @@ export function mergeSyncPayloads(localData = {}, remoteData = {}) {
       workerUrl: lset.workerUrl ?? '',
       geminiKey: lset.geminiKey || '',
       groqKey: lset.groqKey || '',
+      azureSpeechKey: lset.azureSpeechKey || '',
+      fptKey: lset.fptKey || '',
       syncCode: '',
     };
   }
@@ -631,7 +661,15 @@ function buildSyncSnapshot() {
     if (full.data[k] !== undefined) keep[k] = full.data[k];
   }
   if (keep.settings) {
-    keep.settings = { ...keep.settings, workerUrl: '', geminiKey: '', groqKey: '', syncCode: '' };
+    keep.settings = {
+      ...keep.settings,
+      workerUrl: '',
+      geminiKey: '',
+      groqKey: '',
+      azureSpeechKey: '',
+      fptKey: '',
+      syncCode: '',
+    };
   }
   return { app: APP_ID, version: 2, exportedAt: full.exportedAt, data: keep };
 }
