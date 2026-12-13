@@ -57,3 +57,4 @@ Tất cả 13/13 vấn đề đã được kiểm chứng trực tiếp trên m�
 | `ISS-016` | **FIXED (Phase 2)** | Loại bỏ tên cá nhân hardcode trong lời chào và AI prompt (`js/app.js`). |
 | `ISS-018` | **FIXED (Phase 2)** | Nâng cấp `sw.js` (`mechahub-shell-v2.0.0`) và `js/app.js`: không gọi `skipWaiting()` tự động khi cập nhật và không reload trên `clients.claim()` lần đầu; chỉ tải lại khi người dùng bấm banner cập nhật an toàn. |
 | `ISS-019` | **FIXED (Phase 2)** | Sửa `aria-label` tìm kiếm Spark dùng động `${SPARKS.length}` thẻ. |
+| `ISS-020` | **FIXED (Phase 4)** | `buildSources()` trong `js/feeds.js` sử dụng `gnewsUrl(s.gnewsTerms)` động theo cấu hình người dùng, đồng thời bổ sung `canonicalizeFeedUrl()` và `dedupeFeedItems()` khử trùng URL theo tham số UTM/fbclid và tiêu đề trùng lặp. |

@@ -83,7 +83,7 @@ function buildSources(s = getSettings()) {
       kind: 'rss',
       group: 'vn',
       lang: 'vi',
-      url: 'https://www.bing.com/news/search?q=robot+AI+chip&format=rss&mkt=vi-VN',
+      url: gnewsUrl(s.gnewsTerms),
     });
   }
   if (s.githubEnabled && s.githubTopics?.length) {
@@ -615,18 +615,54 @@ async function loadSource(src, force) {
   }
 }
 
+/** Chuẩn hóa URL tin tức (xóa utm_*, fbclid, gclid, hash, dấu / thừa) để khử trùng RSS chính xác */
+export function canonicalizeFeedUrl(raw) {
+  const safe = safeHttpUrl(raw);
+  if (!safe) return '';
+  try {
+    const u = new URL(safe);
+    u.hash = '';
+    for (const k of [...u.searchParams.keys()]) {
+      if (/^(utm_.*|fbclid|gclid|mc_cid|mc_eid|ref|spm)$/i.test(k)) {
+        u.searchParams.delete(k);
+      }
+    }
+    u.pathname = u.pathname.replace(/\/+$/, '') || '/';
+    return u.href;
+  } catch (_) {
+    return safe;
+  }
+}
+
+export function dedupeFeedItems(rawItems = []) {
+  const seenUrls = new Set();
+  const seenTitles = new Set();
+  const out = [];
+  for (const it of rawItems) {
+    if (!it || !it.title) continue;
+    const canonUrl = canonicalizeFeedUrl(it.link);
+    const normTitle = String(it.title).toLowerCase().replace(/\s+/g, ' ').trim();
+    if ((canonUrl && seenUrls.has(canonUrl)) || seenTitles.has(normTitle)) continue;
+    if (canonUrl) seenUrls.add(canonUrl);
+    seenTitles.add(normTitle);
+    out.push(canonUrl ? { ...it, canonicalLink: canonUrl } : it);
+  }
+  return out;
+}
+
 function rebuild() {
   const seen = new Set();
-  const all = [];
+  const rawAll = [];
   for (const src of buildSources()) {
     const c = cacheGet(`feed:${src.id}`);
     if (!c) continue;
     for (const it of c.data) {
       if (seen.has(it.id)) continue;
       seen.add(it.id);
-      all.push(it);
+      rawAll.push(it);
     }
   }
+  const all = dedupeFeedItems(rawAll);
   items = all;
 }
 

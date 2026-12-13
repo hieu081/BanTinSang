@@ -5,9 +5,9 @@
 
 ## 1. Trạng thái tổng quan
 
-- **Phiên bản hiện tại:** `2.0.0-alpha.3` (đang triển khai `2.0.0`)
-- **Phase đang thực hiện:** `Phase 4 — Personal Engineering Workspace`
-- **Phase đã hoàn thành:** `Phase 0`, `Phase 1`, `Phase 2`, `Phase 3 — Engineering Tools Pro`
+- **Phiên bản hiện tại:** `2.0.0-rc.1` (đang kiểm thử QA độc lập trước khi phát hành `2.0.0`)
+- **Phase đang thực hiện:** `Independent QA & Verification`
+- **Phase đã hoàn thành:** `Phase 0`, `Phase 1`, `Phase 2`, `Phase 3`, `Phase 4`
 - **Git commit gần nhất:** `f0727df` (`feat(tts): multi-provider fast human TTS, remove preview & verbose clutter (v27)`)
 - **Trạng thái Git working tree được bảo toàn:** `.gitignore` có thay đổi chưa commit của người dùng (bỏ qua `/Web-Development-Toolkit/`, `/Web-Development-Toolkit.zip`, `/toolkit-sandbox/`); tệp `web-bantin-chatgpt.zip` untracked — giữ nguyên, không xóa và không stage.
 
@@ -69,6 +69,7 @@
 - Phase 1: `js/core/{db,repositories,migration,sync-engine,backup,secrets}.js`, `js/{storage,notes,settings,tts,tools,app}.js`, `server.py`, `cloudflare/worker.js`, `eslint.config.mjs`, `tests/unit/phase1-storage-sync.test.mjs`, `tests/unit/security.test.mjs`, `tests/e2e/{smoke,security}.spec.mjs`.
 - Phase 2: `index.html`, `css/styles.css`, `manifest.json`, `sw.js`, `js/utils.js`, `js/core/search.js`, `js/modules/dashboard.js`, `js/app.js`, `tests/unit/phase2-ux-search.test.mjs`, `tests/e2e/smoke.spec.mjs`.
 - Phase 3: `js/calculators/{registry,electronics,motion,robotics,plc,motor,measurement,cnc,embedded}.js`, `js/modules/tools-pro.js`, `js/data/parts.js`, `js/tools.js`, `js/app.js`, `docs/TECHNICAL_REFERENCES.md`, `tests/unit/phase3-calculators.test.mjs`.
+- Phase 4: `js/modules/{projects,repair-studio,knowledge}.js`, `js/feeds.js`, `js/core/sync-engine.js`, `sw.js`, `tests/unit/phase4-workspace.test.mjs`.
 
 ## 8. Lệnh build, test và chạy WEB
 

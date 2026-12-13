@@ -328,8 +328,9 @@ export async function withExponentialBackoff(
     } catch (err) {
       lastError = err;
       if (attempt >= maxAttempts || !shouldRetry(err, attempt)) throw err;
-      const jitter = Math.floor(Math.random() * 150);
-      const delay = baseDelayMs * Math.pow(2, attempt - 1) + jitter;
+      const base = baseDelayMs * Math.pow(2, attempt - 1);
+      const jitter = Math.floor(Math.random() * Math.max(1, Math.min(150, base * 0.35)));
+      const delay = base + jitter;
       await sleep(delay);
     }
   }
