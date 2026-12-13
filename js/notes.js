@@ -1,7 +1,28 @@
-// notes.js — Bookmarks (có tìm kiếm nhanh), Lab Log & Sổ tay BOM tính chi phí đồ án + Copy Markdown
-import { store, getSettings } from './storage.js';
+// notes.js — Bookmarks, Lab Log, BOM, Repairs & Pan Wiki với IndexedDB + Tombstone + Revision metadata
+import { store, getSettings, repos, getDeviceId } from './storage.js';
 import { $, $$, esc, safeHttpUrl, timeAgo, fmtDateTime, toast, copyText, num } from './utils.js';
 import { callGemini, hasAIKey } from './feeds.js';
+
+function withUpdateMeta(item, patch = {}) {
+  const now = Date.now();
+  const prevUpd = Number(item?.updatedAt || item?.ts || item?.savedAt || 0);
+  return {
+    ...item,
+    ...patch,
+    createdAt: Number(item?.createdAt || item?.ts || item?.savedAt) || now,
+    updatedAt: Math.max(now, prevUpd + 1),
+    deletedAt: patch.deletedAt !== undefined ? patch.deletedAt : (item?.deletedAt ?? null),
+    revision: (Number(item?.revision) || 1) + 1,
+    deviceId: getDeviceId(),
+  };
+}
+
+function bgWrite(promise) {
+  promise.catch((err) => {
+    console.warn('[db] Lỗi lưu IndexedDB:', err);
+    if (err?.code === 'QUOTA_EXCEEDED') toast(err.message);
+  });
+}
 
 export const BM_TAGS = ['#Nhúng', '#CơKhí', '#ĐồÁn', '#Robotics'];
 export const LOG_TAGS = ['#Ý_tưởng', '#Mua_linh_kiện', '#Bug_cần_fix'];
@@ -24,22 +45,42 @@ function saveBookmarks(list) {
 }
 
 export function addBookmark(item, tag) {
+  const now = Date.now();
+  const existing = getBookmarks().find((b) => b.id === item.id);
+  const rec = existing
+    ? withUpdateMeta(existing, {
+        title: item.title,
+        link: item.link,
+        source: item.source,
+        desc: item.desc || '',
+        tag,
+        savedAt: now,
+        deletedAt: null,
+      })
+    : {
+        id: item.id,
+        title: item.title,
+        link: item.link,
+        source: item.source,
+        desc: item.desc || '',
+        tag,
+        savedAt: now,
+        createdAt: now,
+        updatedAt: now,
+        deletedAt: null,
+        revision: 1,
+        deviceId: getDeviceId(),
+        kind: item.kind || 'rss',
+      };
   const list = getBookmarks().filter((b) => b.id !== item.id);
-  list.unshift({
-    id: item.id,
-    title: item.title,
-    link: item.link,
-    source: item.source,
-    desc: item.desc || '',
-    tag,
-    savedAt: Date.now(),
-    kind: item.kind || 'rss',
-  });
+  list.unshift(rec);
   saveBookmarks(list);
+  bgWrite(repos.bookmarks.putRaw(rec));
 }
 
 export function removeBookmark(id) {
   saveBookmarks(getBookmarks().filter((b) => b.id !== id));
+  bgWrite(repos.bookmarks.softDelete(id));
 }
 
 export function openBookmarkDialog(item) {
@@ -138,13 +179,19 @@ let logFilter = 'all';
 export function addLog(text, tag = logTag, { qty = null, price = null } = {}) {
   const t = text.trim();
   if (!t) return false;
+  const now = Date.now();
   const list = getLogs();
   const entry = {
-    id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+    id: now.toString(36) + Math.random().toString(36).slice(2, 6),
     text: t,
     tag,
     done: false,
-    ts: Date.now(),
+    ts: now,
+    createdAt: now,
+    updatedAt: now,
+    deletedAt: null,
+    revision: 1,
+    deviceId: getDeviceId(),
   };
   if (tag === '#Mua_linh_kiện') {
     const q = Number.isFinite(qty) && qty > 0 ? qty : null;
@@ -154,6 +201,7 @@ export function addLog(text, tag = logTag, { qty = null, price = null } = {}) {
   }
   list.unshift(entry);
   saveLogs(list);
+  bgWrite(repos.notes.putRaw(entry));
   return true;
 }
 
@@ -481,12 +529,21 @@ export function init() {
     }
     const d = e.target.closest('[data-ldone]');
     if (d) {
-      saveLogs(getLogs().map((l) => (l.id === d.dataset.ldone ? { ...l, done: !l.done } : l)));
+      let updatedItem = null;
+      saveLogs(
+        getLogs().map((l) => {
+          if (l.id !== d.dataset.ldone) return l;
+          updatedItem = withUpdateMeta(l, { done: !l.done });
+          return updatedItem;
+        }),
+      );
+      if (updatedItem) bgWrite(repos.notes.putRaw(updatedItem));
       return;
     }
     const del = e.target.closest('[data-ldel]');
     if (del) {
       saveLogs(getLogs().filter((l) => l.id !== del.dataset.ldel));
+      bgWrite(repos.notes.softDelete(del.dataset.ldel));
       toast('Đã xóa ghi chú');
       return;
     }
@@ -533,7 +590,11 @@ Chỉ trả về JSON mảng thuần túy, KHÔNG markdown, KHÔNG giải thích
       }
       return;
     }
-    if (e.target.closest('#log-clear-done')) saveLogs(getLogs().filter((l) => !l.done));
+    if (e.target.closest('#log-clear-done')) {
+      const doneItems = getLogs().filter((l) => l.done);
+      saveLogs(getLogs().filter((l) => !l.done));
+      doneItems.forEach((item) => bgWrite(repos.notes.softDelete(item.id)));
+    }
   });
 
   $('#pane-bookmarks').addEventListener('input', (e) => {
@@ -579,18 +640,27 @@ Chỉ trả về JSON mảng thuần túy, KHÔNG markdown, KHÔNG giải thích
     }
     const price = num($('#rep-price')?.value);
     const warrantyM = Number($('#rep-wm')?.value || 0);
+    const now = Date.now();
     const list = getRepairs();
-    list.unshift({
-      id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
+    const rec = {
+      id: now.toString(36) + Math.random().toString(36).slice(2, 5),
       device,
       desc,
       price: Number.isFinite(price) ? price : 0,
       warrantyM,
       delivered: false,
-      ts: Date.now(),
+      status: 'repairing',
+      ts: now,
+      createdAt: now,
+      updatedAt: now,
+      deletedAt: null,
+      revision: 1,
+      deviceId: getDeviceId(),
       deliveredAt: null,
-    });
+    };
+    list.unshift(rec);
     saveRepairs(list);
+    bgWrite(repos.repairs.putRaw(rec));
     toast('Đã thêm đơn sửa máy');
   });
   $('#pane-repairs')?.addEventListener('click', async (e) => {
@@ -602,18 +672,26 @@ Chỉ trả về JSON mảng thuần túy, KHÔNG markdown, KHÔNG giải thích
     }
     const d = e.target.closest('[data-rdone]');
     if (d) {
+      let updatedRep = null;
       saveRepairs(
-        getRepairs().map((r) =>
-          r.id === d.dataset.rdone
-            ? { ...r, delivered: !r.delivered, deliveredAt: !r.delivered ? Date.now() : null }
-            : r,
-        ),
+        getRepairs().map((r) => {
+          if (r.id !== d.dataset.rdone) return r;
+          const nextDel = !r.delivered;
+          updatedRep = withUpdateMeta(r, {
+            delivered: nextDel,
+            status: nextDel ? 'delivered' : 'repairing',
+            deliveredAt: nextDel ? Date.now() : null,
+          });
+          return updatedRep;
+        }),
       );
+      if (updatedRep) bgWrite(repos.repairs.putRaw(updatedRep));
       return;
     }
     const del = e.target.closest('[data-rdel]');
     if (del) {
       saveRepairs(getRepairs().filter((r) => r.id !== del.dataset.rdel));
+      bgWrite(repos.repairs.softDelete(del.dataset.rdel));
       toast('Đã xóa đơn');
       return;
     }
@@ -647,15 +725,23 @@ Chỉ trả về JSON mảng thuần túy, KHÔNG markdown, KHÔNG giải thích
       toast('Nhập đủ triệu chứng và cách sửa đã thành công');
       return;
     }
+    const now = Date.now();
     const list = getPans();
-    list.unshift({
-      id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
+    const rec = {
+      id: now.toString(36) + Math.random().toString(36).slice(2, 5),
       cat: panCat,
       symptom,
       fix,
-      ts: Date.now(),
-    });
+      ts: now,
+      createdAt: now,
+      updatedAt: now,
+      deletedAt: null,
+      revision: 1,
+      deviceId: getDeviceId(),
+    };
+    list.unshift(rec);
     savePans(list);
+    bgWrite(repos.panWiki.putRaw(rec));
     toast('Đã lưu vào kho Pan bệnh!');
   });
   $('#pane-pans')?.addEventListener('input', (e) => {
@@ -686,6 +772,7 @@ Chỉ trả về JSON mảng thuần túy, KHÔNG markdown, KHÔNG giải thích
     const del = e.target.closest('[data-pdel]');
     if (del) {
       savePans(getPans().filter((p) => p.id !== del.dataset.pdel));
+      bgWrite(repos.panWiki.softDelete(del.dataset.pdel));
       toast('Đã xóa pan bệnh');
     }
   });

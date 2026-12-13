@@ -1,5 +1,5 @@
 // app.js — Điều phối 4 tab, vòng đời ứng dụng, đồng hồ, Spark offline, TTS, iOS Banner, Service Worker
-import { store, sync, getSettings } from './storage.js';
+import { store, sync, getSettings, migrateLegacyStorage } from './storage.js';
 import { $, $$, esc, toast } from './utils.js';
 import * as telemetry from './telemetry.js';
 import * as feeds from './feeds.js';
@@ -348,6 +348,11 @@ async function refreshAll(force = false) {
 
 /* ---------- Khởi chạy ---------- */
 function boot() {
+  // Chạy migration tự động & idempotent từ localStorage -> IndexedDB (không chặn khởi động UI)
+  migrateLegacyStorage().catch((err) => {
+    console.warn('[migration] Lỗi migration IndexedDB:', err);
+  });
+
   updateClock();
   setInterval(updateClock, 30000);
 

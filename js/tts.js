@@ -351,19 +351,25 @@ async function synthesizeGeminiAudio(voiceName, cleanText) {
   throw new Error(lastErr || 'Gemini TTS không phản hồi');
 }
 
-/* ---------- 4. Edge Neural TTS (Miễn phí qua server.py / Cloudflare Worker) ---------- */
-function cloudAudioUrl(voiceId, cleanText) {
+/* ---------- 4. Edge Neural TTS (POST JSON body — không đưa văn bản riêng tư vào URL/public cache) ---------- */
+async function fetchServerAudioBlob(voiceId, cleanText) {
+  let r;
   if (voiceId.startsWith('gtts-direct:')) {
     const short = cleanText.slice(0, 180);
-    return `https://translate.google.com/translate_tts?ie=UTF-8&tl=vi&client=tw-ob&q=${encodeURIComponent(short)}`;
+    const url = `https://translate.google.com/translate_tts?ie=UTF-8&tl=vi&client=tw-ob&q=${encodeURIComponent(short)}`;
+    r = await fetchWithTimeout(url, {}, 7500);
+  } else {
+    const base = ttsApiBase();
+    r = await fetchWithTimeout(
+      `${base}/api/tts`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ voice: voiceId, rate, text: cleanText }),
+      },
+      7500,
+    );
   }
-  const base = ttsApiBase();
-  return `${base}/api/tts?voice=${encodeURIComponent(voiceId)}&rate=${encodeURIComponent(rate)}&text=${encodeURIComponent(cleanText)}`;
-}
-
-async function fetchServerAudioBlob(voiceId, cleanText) {
-  const url = cloudAudioUrl(voiceId, cleanText);
-  const r = await fetchWithTimeout(url, {}, 7500);
   if (!r.ok) throw new Error(`TTS HTTP ${r.status}`);
   const srcHdr = r.headers.get('X-TTS-Source') || '';
   const blob = await r.blob();
@@ -803,8 +809,9 @@ function speakCurrent() {
   }
 
   if (voiceId.startsWith('gtts-direct:')) {
+    const gttsUrl = `https://translate.google.com/translate_tts?ie=UTF-8&tl=vi&client=tw-ob&q=${encodeURIComponent(cleanText.slice(0, 180))}`;
     playBlobEntry(
-      { url: cloudAudioUrl(voiceId, cleanText), sourceLabel: 'Dự phòng', warn: true },
+      { url: gttsUrl, sourceLabel: 'Dự phòng', warn: true },
       cleanText,
       my,
       voiceId,

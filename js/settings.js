@@ -3,7 +3,6 @@ import {
   store,
   getSettings,
   saveSettings,
-  exportAll,
   importAll,
   cloudSync,
   clearCache,
@@ -12,6 +11,13 @@ import {
   MIN_SYNC_CODE_LEN,
   DEFAULT_FEEDS,
   DEFAULT_LOCATION,
+  getSecretStorageMode,
+  setSecretStorageMode,
+  clearAllSecrets,
+  createBackup,
+  previewBackup,
+  restoreBackup,
+  getDB,
 } from './storage.js';
 import { searchPlace } from './telemetry.js';
 import { $, $$, esc, safeHttpUrl, toast, downloadFile, num, timeAgo } from './utils.js';
@@ -240,19 +246,38 @@ export function render() {
       <p class="hint" id="sync-cloud-status">${store.get('lastCloudSync') ? `✓ Đồng bộ gần nhất: ${esc(timeAgo(store.get('lastCloudSync')))}` : 'Dữ liệu được mã hóa AES-256-GCM trước khi lên KV (không gửi API Key, mã đồng bộ hay Worker URL).'}</p>
     </div>
 
+    <!-- Bảo mật khóa API (Session-only vs Local) -->
+    <div class="card settings-group">
+      <div class="card-head">
+        <div class="card-title">🔐 Bảo mật API Key &amp; Mã đồng bộ</div>
+        <span class="tag ${getSecretStorageMode() === 'session' ? 'green' : 'amber'}">${getSecretStorageMode() === 'session' ? 'Chỉ lưu phiên' : 'Lưu máy cá nhân'}</span>
+      </div>
+      <div class="switch-row">
+        <div>
+          <div>Chỉ lưu khóa trong phiên làm việc (Session-only)</div>
+          <div class="small muted">Khuyên bật trên máy lạ: khóa chỉ giữ trong RAM/sessionStorage, tự xóa sạch khi đóng trình duyệt</div>
+        </div>
+        <label class="switch"><input type="checkbox" id="set-secret-session" ${getSecretStorageMode() === 'session' ? 'checked' : ''}><span></span></label>
+      </div>
+      <div class="btn-row" style="margin-top:8px">
+        <button class="btn sm danger" id="btn-clear-secrets">🗑 Xóa toàn bộ API Key &amp; Mã đồng bộ</button>
+      </div>
+    </div>
+
     <!-- Sao lưu & Khôi phục -->
     <div class="card settings-group">
-      <div class="card-head"><div class="card-title">💾 Sao lưu & Khôi phục</div></div>
+      <div class="card-head"><div class="card-title">💾 Sao lưu &amp; Khôi phục (IndexedDB + SHA-256)</div><span class="tag mono" id="db-quota-tag">IndexedDB</span></div>
       <div class="btn-row">
-        <button class="btn primary" id="btn-export">⬇ Export JSON</button>
-        <button class="btn" id="btn-import">⬆ Import JSON</button>
+        <button class="btn primary" id="btn-export">⬇ Export toàn bộ JSON</button>
+        <button class="btn" id="btn-import">⬆ Import / Preview JSON</button>
         <input type="file" id="import-file" accept=".json,application/json" hidden>
       </div>
+      <div id="import-preview-box" style="margin-top:10px" hidden></div>
       <div class="btn-row" style="margin-top:8px">
         <button class="btn sm" id="btn-force-update">🔄 Cập nhật bản mới nhất</button>
         <button class="btn sm danger" id="btn-clear-cache">Xóa cache tin</button>
       </div>
-      <p class="hint">Xuất toàn bộ cài đặt, Bookmarks và Lab Log ra tệp <code>.json</code> (tự loại bỏ API Key và mã đồng bộ).</p>
+      <p class="hint">Xuất dữ liệu kèm mã kiểm tra SHA-256 (tự loại bỏ API Key &amp; mã đồng bộ). Hỗ trợ xem trước, gộp hoặc thay thế có xác nhận và tự động hoàn tác nếu lỗi.</p>
     </div>
   `;
 
@@ -269,7 +294,21 @@ export function render() {
   if (azRegInp) azRegInp.value = s.azureSpeechRegion || 'southeastasia';
   if (fptInp) fptInp.value = s.fptKey || '';
   if (sInp) sInp.value = s.syncCode || '';
+
+  // Cập nhật thông tin dung lượng IndexedDB bất đồng bộ
+  getDB()
+    .getQuota()
+    .then((q) => {
+      const tag = $('#db-quota-tag');
+      if (tag && q.supported && q.quota > 0) {
+        const mb = (q.usage / (1024 * 1024)).toFixed(1);
+        tag.textContent = `${mb} MB (${q.percent}%)`;
+      }
+    })
+    .catch(() => {});
 }
+
+let pendingImportRaw = null;
 
 export function init() {
   applyTheme();
@@ -309,15 +348,53 @@ export function init() {
       saveSettings({ feeds });
       return;
     }
+    if (t.id === 'set-secret-session') {
+      const mode = setSecretStorageMode(t.checked ? 'session' : 'local');
+      toast(
+        mode === 'session'
+          ? '🔐 Đã bật chỉ lưu khóa trong phiên (đã xóa khỏi localStorage)'
+          : 'Đã chuyển sang lưu khóa trên thiết bị cá nhân',
+      );
+      render();
+      return;
+    }
     if (t.id === 'import-file' && t.files?.[0]) {
       const reader = new FileReader();
-      reader.onload = () => {
+      reader.onload = async () => {
         try {
-          const n = importAll(JSON.parse(reader.result));
-          toast(`Đã khôi phục ${n} mục dữ liệu — đang tải lại…`);
-          setTimeout(() => location.reload(), 700);
+          pendingImportRaw = String(reader.result || '');
+          const prev = await previewBackup(pendingImportRaw);
+          const box = $('#import-preview-box');
+          if (!box) return;
+          box.hidden = false;
+          const modRows = Object.entries(prev.modules || {})
+            .map(
+              ([m, st]) =>
+                `<li><b>${esc(m)}</b>: ${st.valid} hợp lệ${st.failed ? ` · <span style="color:var(--red)">${st.failed} lỗi</span>` : ''}</li>`,
+            )
+            .join('');
+          const chkTxt =
+            prev.checksumVerified === true
+              ? '<span class="tag green">✓ SHA-256 hợp lệ</span>'
+              : prev.checksumVerified === false
+                ? '<span class="tag red">✕ Checksum không khớp</span>'
+                : '<span class="tag">Bản sao lưu v1/v2 (không checksum)</span>';
+          box.innerHTML = `
+            <div class="result" style="font-family:var(--font);font-size:13px">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap">
+                <b>Xem trước bản sao lưu (${prev.totalValid} hợp lệ / ${prev.totalFailed} lỗi)</b>
+                ${chkTxt}
+              </div>
+              ${prev.errors.length ? `<div style="color:var(--red);margin-top:6px">${prev.errors.map((x) => esc(x)).join('<br>')}</div>` : ''}
+              ${modRows ? `<ul style="margin:6px 0 8px 18px;padding:0">${modRows}</ul>` : ''}
+              <div class="btn-row">
+                <button class="btn sm primary" id="btn-import-merge" ${prev.valid ? '' : 'disabled'}>✓ Gộp dữ liệu (Merge)</button>
+                <button class="btn sm danger" id="btn-import-replace" ${prev.valid ? '' : 'disabled'}>⚠ Thay thế toàn bộ (Replace)</button>
+                <button class="btn sm ghost" id="btn-import-cancel">Hủy</button>
+              </div>
+            </div>`;
         } catch (err) {
-          toast(`Lỗi nhập tệp: ${err.message}`);
+          toast(`Lỗi đọc tệp: ${err.message}`);
         }
       };
       reader.readAsText(t.files[0]);
@@ -578,15 +655,62 @@ export function init() {
       }
       return;
     }
+    if (btn.id === 'btn-clear-secrets') {
+      clearAllSecrets();
+      toast('🔐 Đã xóa toàn bộ API Key và mã đồng bộ');
+      render();
+      return;
+    }
     if (btn.id === 'btn-export') {
-      const payload = exportAll({ includeKey: false });
+      const payload = await createBackup({ settings: getSettings() });
       const dateStr = new Date().toISOString().slice(0, 10);
-      downloadFile(`mechatronics-hub-backup-${dateStr}.json`, JSON.stringify(payload, null, 2));
-      toast('Đã tải xuống tệp sao lưu JSON');
+      downloadFile(`mechahub-backup-${dateStr}.json`, JSON.stringify(payload, null, 2));
+      toast('Đã tải xuống bản sao lưu MechaHub JSON (kèm SHA-256)');
       return;
     }
     if (btn.id === 'btn-import') {
       $('#import-file').click();
+      return;
+    }
+    if (btn.id === 'btn-import-cancel') {
+      pendingImportRaw = null;
+      const box = $('#import-preview-box');
+      if (box) {
+        box.hidden = true;
+        box.innerHTML = '';
+      }
+      return;
+    }
+    if (btn.id === 'btn-import-merge' || btn.id === 'btn-import-replace') {
+      if (!pendingImportRaw) return;
+      const isReplace = btn.id === 'btn-import-replace';
+      if (
+        isReplace &&
+        typeof window.confirm === 'function' &&
+        !window.confirm('Xác nhận THAY THẾ toàn bộ dữ liệu hiện tại bằng bản sao lưu này?')
+      ) {
+        return;
+      }
+      try {
+        const res = await restoreBackup(pendingImportRaw, {
+          mode: isReplace ? 'replace' : 'merge',
+          confirmReplace: isReplace,
+          onApplySettings: (s) => saveSettings(s),
+        });
+        // Đồng bộ tương thích ngược với localStorage cho các view hiện tại
+        try {
+          importAll(JSON.parse(pendingImportRaw));
+        } catch (_) {
+          /* backup v3 chỉ gồm store mới */
+        }
+        pendingImportRaw = null;
+        toast(
+          `Đã khôi phục ${res.succeeded} bản ghi${res.failed ? ` (${res.failed} lỗi bỏ qua)` : ''} — đang tải lại…`,
+        );
+        setTimeout(() => location.reload(), 700);
+      } catch (err) {
+        toast(`Khôi phục thất bại: ${err.message}`);
+      }
       return;
     }
     if (btn.id === 'btn-force-update') {

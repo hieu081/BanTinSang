@@ -36,6 +36,20 @@ Tất cả 13/13 vấn đề đã được kiểm chứng trực tiếp trên m�
 | `ISS-020` | **Low** | `buildSources()` trong `js/feeds.js:86` bỏ qua `s.gnewsTerms` của người dùng và hardcode `q=robot+AI+chip` dù đã có helper `gnewsUrl(terms)` ở dòng 70 | `js/feeds.js:86` | Phase 4 |
 | `ISS-021` | **Low** | Cloudflare KV có tính chất eventual consistency (~60s) và không có atomic compare-and-swap revision cho multi-device ghi đồng thời | `cloudflare/worker.js` | Phase 1 (đánh giá & bổ sung revision check / tài liệu Durable Objects) |
 
-## 3. Lỗi đã khắc phục
+## 3. Lỗi đã khắc phục (Phase 1)
 
-*(Sẽ cập nhật liên tục sau mỗi Phase.)*
+| ID | Trạng thái | Cách khắc phục & Bằng chứng |
+|---|---|---|
+| `ISS-001` | **FIXED (Phase 1)** | Thêm Tombstone `deletedAt` + `revision` + `deviceId` trong `js/core/repositories.js` và `js/core/sync-engine.js` (`mergeRecordLists`). Regression test xác nhận dữ liệu đã xóa không hồi sinh sau sync. |
+| `ISS-002` | **FIXED (Phase 1)** | Mọi cập nhật trong `js/notes.js` và `BaseRepository.update()` tăng `revision` và `updatedAt`; `mergeRecordLists()` hợp nhất xác định theo revision/updatedAt + phát hiện xung đột ghi vào `syncConflicts`. |
+| `ISS-003` | **FIXED (Phase 1)** | Gỡ bỏ giới hạn `.slice(0, 500)` trong `js/storage.js` và `js/core/backup.js`. Regression test kiểm chứng import 620 bản ghi và migration 10.000 bản ghi không mất bản ghi nào. |
+| `ISS-004` | **FIXED (Phase 1)** | `sanitizeArrayItem()` và `validateModuleItem()` bảo toàn đầy đủ `createdAt`, `updatedAt`, `deletedAt`, `revision`, `deviceId`. |
+| `ISS-005` | **FIXED (Phase 1)** | Cả `server.py` (`_validate_e2ee_envelope`) và `cloudflare/worker.js` (`validateEncryptedEnvelope`) từ chối payload plaintext với HTTP `400`, bắt buộc E2EE v2 AES-256-GCM (IV 12B, CT ≥ 16B). |
+| `ISS-006` | **FIXED (Phase 1)** | `server.py` ghi đè `do_HEAD()` dùng đúng `_validate_static_file()` và `/api/*` guard như `do_GET()`. Kiểm thử live & E2E: `HEAD /server.py` và `HEAD /.git/HEAD` trả `404`. |
+| `ISS-007` | **FIXED (Phase 1)** | Bổ sung sliding-window rate limiter trên cả `server.py` (`_check_rate_limit`) và `cloudflare/worker.js` (`checkWorkerRateLimit`), trả `429` kèm `Retry-After`. |
+| `ISS-008` | **FIXED (Phase 1)** | Tạo `js/core/secrets.js` hỗ trợ chế độ Session-only (`sessionStorage` + RAM, tự xóa khỏi `localStorage`) và nút xóa sạch khóa trong Cài đặt. |
+| `ISS-009` | **FIXED (Phase 1)** | Chuyển `js/tts.js`, `server.py`, `cloudflare/worker.js` sang `POST /api/tts` (JSON body) và `Cache-Control: private, no-store`; gỡ bỏ Edge public cache khỏi `/api/tts`. |
+| `ISS-010` | **FIXED (Phase 1)** | Chuyển lưu trữ sync của `server.py` sang SQLite3 (`.data/mechahub_sync.db`, WAL mode, optimistic `expectedRevision` -> `409`). Kiểm thử thực tế qua restart tiến trình thành công. |
+| `ISS-011` | **FIXED (Phase 1)** | `calcBattery` và `calcBatteryPack` cưỡng bức `Number.isInteger()` (số cell nguyên dương) và kiểm tra `Number.isFinite`. |
+| `ISS-012` | **FIXED (Phase 1)** | `calcVoltageDrop` phát hiện `vDrop >= vSrc` (`severity: 'impossible'`), sụt áp > 5%/10%, mật độ dòng > 6/10 A/mm² kèm giả thiết IEC 60228. |
+| `ISS-014` | **FIXED (Phase 1)** | Xây dựng `js/core/db.js` (IndexedDB `MechaHubDB` v1), `js/core/repositories.js`, `js/core/migration.js` (migration 8 bước idempotent kiểm thử tới 10.000 bản ghi), `js/core/backup.js` (SHA-256 checksum, preview, rollback). |

@@ -5,9 +5,9 @@
 
 ## 1. Trạng thái tổng quan
 
-- **Phiên bản hiện tại:** `1.0.0-baseline` (đang nâng cấp lên `2.0.0`)
-- **Phase đang thực hiện:** `Phase 1 — Stability, Database & Security`
-- **Phase đã hoàn thành:** `Phase 0 — Project Audit & Baseline`
+- **Phiên bản hiện tại:** `2.0.0-alpha.1` (đang triển khai `2.0.0`)
+- **Phase đang thực hiện:** `Phase 2 — Professional UX/UI & PWA`
+- **Phase đã hoàn thành:** `Phase 0 — Project Audit & Baseline`, `Phase 1 — Stability, Database & Security`
 - **Git commit gần nhất:** `f0727df` (`feat(tts): multi-provider fast human TTS, remove preview & verbose clutter (v27)`)
 - **Trạng thái Git working tree được bảo toàn:** `.gitignore` có thay đổi chưa commit của người dùng (bỏ qua `/Web-Development-Toolkit/`, `/Web-Development-Toolkit.zip`, `/toolkit-sandbox/`); tệp `web-bantin-chatgpt.zip` untracked — giữ nguyên, không xóa và không stage.
 
@@ -60,12 +60,13 @@
 
 ## 6. Lỗi đã sửa / chưa sửa
 
-- **Đã xác minh (chưa sửa):** 13/13 lỗi từ audit trước (`ISS-001` → `ISS-013`) + 8 lỗi bổ sung (`ISS-014` → `ISS-021`). Xem chi tiết tại `docs/KNOWN_ISSUES.md`.
-- **Đã sửa:** *(Chưa có — bắt đầu xử lý từ Phase 1)*
+- **Đã sửa (Phase 1):** `ISS-001` → `ISS-012`, `ISS-014` (13 lỗi Critical/High/Medium đã được khắc phục kèm regression tests).
+- **Còn lại (Phase 2–4):** `ISS-013` (Desktop 720px), `ISS-015` (tách file nguyên khối), `ISS-016` (lời chào trung lập), `ISS-017` (mở rộng công thức), `ISS-018` (SW update UX), `ISS-019`, `ISS-020`, `ISS-021`. Xem `docs/KNOWN_ISSUES.md`.
 
 ## 7. File đã thay đổi trong phiên
 
-- Mới tạo (Phase 0): `AGENTS.md`, `PROJECT_STATE.md`, `docs/SKILL_INVENTORY.md`, `docs/KNOWN_ISSUES.md`, `docs/ARCHITECTURE.md`, `docs/ROADMAP.md`.
+- Phase 0: `AGENTS.md`, `PROJECT_STATE.md`, `docs/SKILL_INVENTORY.md`, `docs/KNOWN_ISSUES.md`, `docs/ARCHITECTURE.md`, `docs/ROADMAP.md`.
+- Phase 1: `js/core/db.js`, `js/core/repositories.js`, `js/core/migration.js`, `js/core/sync-engine.js`, `js/core/backup.js`, `js/core/secrets.js`, `js/storage.js`, `js/notes.js`, `js/settings.js`, `js/tts.js`, `js/tools.js`, `js/app.js`, `server.py`, `cloudflare/worker.js`, `eslint.config.mjs`, `tests/unit/phase1-storage-sync.test.mjs`, `tests/unit/security.test.mjs`, `tests/e2e/smoke.spec.mjs`, `tests/e2e/security.spec.mjs`.
 
 ## 8. Lệnh build, test và chạy WEB
 

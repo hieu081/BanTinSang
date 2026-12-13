@@ -1,9 +1,62 @@
-// storage.js — localStorage, cache Stale-While-Revalidate, cài đặt, Export/Import có kiểm tra schema, Cloud Sync E2EE
+// storage.js — Facade tương thích ngược + IndexedDB + Migration + Tombstone E2EE Sync + Secrets Session-Only + Backup/Restore
 import { safeHttpUrl } from './utils.js';
+import { getDB } from './core/db.js';
+import { getDeviceId, normalizeMetadata, repos } from './core/repositories.js';
+import { migrateLegacyStorage } from './core/migration.js';
+import {
+  SECRET_KEYS,
+  getSecret,
+  setSecret,
+  getSecretStorageMode,
+  setSecretStorageMode,
+  clearAllSecrets,
+  sanitizeObjectSecrets,
+} from './core/secrets.js';
+import {
+  MIN_SYNC_CODE_LEN as ENGINE_MIN_SYNC_LEN,
+  deriveSyncKeys as engineDeriveSyncKeys,
+  encryptSyncPayload as engineEncryptSyncPayload,
+  decryptSyncPayload as engineDecryptSyncPayload,
+  isValidEncryptedEnvelope,
+  mergeRecordLists,
+  mergeFullSnapshots,
+  withExponentialBackoff,
+  checkClockSkew,
+  readDbSnapshot,
+  applyMergedSnapshotToDb,
+  markPendingSync,
+  clearPendingSync,
+  getSyncConflicts,
+  resolveSyncConflict,
+  gcTombstones,
+} from './core/sync-engine.js';
+import { createBackup, previewBackup, restoreBackup } from './core/backup.js';
+
+export {
+  getDB,
+  getDeviceId,
+  repos,
+  migrateLegacyStorage,
+  getSecret,
+  setSecret,
+  getSecretStorageMode,
+  setSecretStorageMode,
+  clearAllSecrets,
+  isValidEncryptedEnvelope,
+  mergeRecordLists,
+  mergeFullSnapshots,
+  getSyncConflicts,
+  resolveSyncConflict,
+  gcTombstones,
+  createBackup,
+  previewBackup,
+  restoreBackup,
+};
 
 const PREFIX = 'mmh:';
 export const APP_ID = 'mechatronics-morning-hub';
-export const MIN_SYNC_CODE_LEN = 12;
+export const MECHAHUB_APP_ID = 'mechahub';
+export const MIN_SYNC_CODE_LEN = ENGINE_MIN_SYNC_LEN;
 
 const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 const ALLOWED_IMPORT_KEYS = new Set([
@@ -304,12 +357,27 @@ function sanitizeSettings(raw, cur = DEFAULT_SETTINGS, { fromRemote = false } = 
 
 function sanitizeArrayItem(key, item) {
   if (!item || typeof item !== 'object' || Array.isArray(item)) return null;
-  const clean = { id: sanitizeId(item.id, key.slice(0, 3)) };
+  const now = Date.now();
+  const baseMeta = normalizeMetadata(
+    {
+      ...item,
+      id: sanitizeId(item.id, key.slice(0, 3)),
+    },
+    { prefix: key.slice(0, 3), now },
+  );
+  const meta = {
+    id: baseMeta.id,
+    createdAt: baseMeta.createdAt,
+    updatedAt: baseMeta.updatedAt,
+    deletedAt: baseMeta.deletedAt,
+    revision: baseMeta.revision,
+    deviceId: baseMeta.deviceId,
+  };
   if (key === 'bookmarks') {
     const link = safeHttpUrl(item.link);
     if (!link) return null;
     return {
-      ...clean,
+      ...meta,
       title: String(item.title || '')
         .trim()
         .slice(0, 300),
@@ -321,62 +389,64 @@ function sanitizeArrayItem(key, item) {
         .trim()
         .slice(0, 400),
       tag: String(item.tag || '#Nhúng').slice(0, 32),
-      savedAt: Number(item.savedAt) || Date.now(),
+      savedAt: Number(item.savedAt) || meta.createdAt,
       kind: item.kind === 'repo' ? 'repo' : 'rss',
     };
   }
-  if (key === 'labLog') {
+  if (key === 'labLog' || key === 'notes') {
     const text = String(item.text || '')
       .trim()
-      .slice(0, 600);
+      .slice(0, 4000);
     if (!text) return null;
     const entry = {
-      ...clean,
+      ...meta,
       text,
-      tag: String(item.tag || '#Ý_tưởng').slice(0, 32),
+      tag: String(item.tag || '#Ý_tưởng').slice(0, 40),
       done: Boolean(item.done),
-      ts: Number(item.ts) || Date.now(),
+      ts: Number(item.ts) || meta.createdAt,
     };
     const q = Number(item.qty);
     const p = Number(item.price);
-    if (Number.isFinite(q) && q > 0 && q <= 100000) entry.qty = q;
-    if (Number.isFinite(p) && p >= 0 && p <= 1e10) entry.price = p;
+    if (Number.isFinite(q) && q > 0 && q <= 1e7) entry.qty = q;
+    if (Number.isFinite(p) && p >= 0 && p <= 1e12) entry.price = p;
+    if (item.projectId) entry.projectId = String(item.projectId).slice(0, 128);
     return entry;
   }
   if (key === 'repairs') {
     const device = String(item.device || item.dev || '')
       .trim()
-      .slice(0, 200);
+      .slice(0, 300);
     if (!device) return null;
     const price = Number(item.price);
     const warrantyM = Number(item.warrantyM);
     return {
-      ...clean,
+      ...meta,
       device,
       desc: String(item.desc || '')
         .trim()
-        .slice(0, 600),
+        .slice(0, 2000),
       price: Number.isFinite(price) && price >= 0 ? price : 0,
-      warrantyM: Number.isFinite(warrantyM) && warrantyM >= 0 && warrantyM <= 60 ? warrantyM : 0,
+      warrantyM: Number.isFinite(warrantyM) && warrantyM >= 0 && warrantyM <= 120 ? warrantyM : 0,
       delivered: Boolean(item.delivered),
-      ts: Number(item.ts) || Date.now(),
+      status: String(item.status || (item.delivered ? 'delivered' : 'repairing')).slice(0, 32),
+      ts: Number(item.ts) || meta.createdAt,
       deliveredAt: item.deliveredAt ? Number(item.deliveredAt) || null : null,
     };
   }
   if (key === 'panWiki') {
     const symptom = String(item.symptom || item.sym || '')
       .trim()
-      .slice(0, 300);
+      .slice(0, 500);
     const fix = String(item.fix || '')
       .trim()
-      .slice(0, 800);
+      .slice(0, 2000);
     if (!symptom && !fix) return null;
     return {
-      ...clean,
-      cat: String(item.cat || 'Khác').slice(0, 40),
+      ...meta,
+      cat: String(item.cat || 'Khác').slice(0, 60),
       symptom,
       fix,
-      ts: Number(item.ts) || Date.now(),
+      ts: Number(item.ts) || meta.createdAt,
     };
   }
   return null;
@@ -388,12 +458,23 @@ export function getSettings() {
   merged.location = sanitizeLocation(s.location || DEFAULT_LOCATION);
   if (!Array.isArray(merged.feeds)) merged.feeds = clone(DEFAULT_FEEDS);
   if (!Array.isArray(merged.radar)) merged.radar = clone(DEFAULT_SETTINGS.radar);
+  // Nạp khóa bí mật theo đúng chế độ lưu (session-only hoặc local)
+  for (const k of SECRET_KEYS) {
+    const sec = getSecret(k);
+    merged[k] = sec || (getSecretStorageMode() === 'session' ? '' : merged[k] || '');
+  }
   return merged;
 }
 
 export function saveSettings(patch) {
   const next = { ...getSettings(), ...patch };
-  store.set('settings', next);
+  // Lưu các khóa nhạy cảm qua tầng secrets.js (hỗ trợ Session-only không ghi vào localStorage)
+  for (const k of SECRET_KEYS) {
+    if (k in patch) setSecret(k, patch[k]);
+  }
+  const toPersist =
+    getSecretStorageMode() === 'session' ? sanitizeObjectSecrets(next) : next;
+  store.set('settings', toPersist);
   window.dispatchEvent(
     new CustomEvent('settings-changed', { detail: { keys: Object.keys(patch), settings: next } }),
   );
@@ -422,19 +503,24 @@ export function exportAll({ includeKey = false } = {}) {
 export function importAll(obj, { fromRemote = false } = {}) {
   if (
     !obj ||
-    obj.app !== APP_ID ||
+    (obj.app !== APP_ID && obj.app !== MECHAHUB_APP_ID) ||
     typeof obj.data !== 'object' ||
     obj.data === null ||
     Array.isArray(obj.data)
   ) {
-    throw new Error('Tệp không đúng định dạng sao lưu Mechatronics Morning Hub');
+    throw new Error('Tệp không đúng định dạng sao lưu MechaHub / Mechatronics Morning Hub');
   }
   const cur = getSettings();
   let n = 0;
   for (const [rawKey, rawVal] of Object.entries(obj.data)) {
     if (FORBIDDEN_KEYS.has(rawKey)) continue;
-    // Hỗ trợ tương thích ngược tên key cũ logs -> labLog, pans -> panWiki
-    const k = rawKey === 'logs' ? 'labLog' : rawKey === 'pans' ? 'panWiki' : rawKey;
+    // Hỗ trợ tương thích ngược tên key cũ logs/notes -> labLog, pans -> panWiki
+    const k =
+      rawKey === 'logs' || rawKey === 'notes'
+        ? 'labLog'
+        : rawKey === 'pans'
+          ? 'panWiki'
+          : rawKey;
     if (!ALLOWED_IMPORT_KEYS.has(k)) continue;
 
     let val;
@@ -445,7 +531,7 @@ export function importAll(obj, { fromRemote = false } = {}) {
         ? rawVal
             .map((x) => String(x || '').trim())
             .filter((x) => SAFE_ID_RE.test(x))
-            .slice(-600)
+            .slice(-1000)
         : [];
     } else if (k === 'readStats') {
       val =
@@ -457,10 +543,8 @@ export function importAll(obj, { fromRemote = false } = {}) {
             }
           : { day: '', count: 0, streak: 0 };
     } else if (Array.isArray(rawVal)) {
-      val = rawVal
-        .slice(0, 500)
-        .map((item) => sanitizeArrayItem(k, item))
-        .filter(Boolean);
+      // Không cắt giới hạn 500 bản ghi — bảo toàn toàn bộ bản ghi hợp lệ & metadata updatedAt/deletedAt
+      val = rawVal.map((item) => sanitizeArrayItem(k, item)).filter(Boolean);
     } else {
       continue;
     }
@@ -470,48 +554,48 @@ export function importAll(obj, { fromRemote = false } = {}) {
   return n;
 }
 
-/* ---------- Đồng bộ 2 chiều E2EE qua Cloudflare Worker KV ---------- */
+/* ---------- Đồng bộ 2 chiều E2EE (Tombstone + Revision + Conflict Detection + Backoff) ---------- */
 const SYNC_ARRAY_KEYS = ['labLog', 'repairs', 'panWiki', 'bookmarks'];
 
-function mergeById(localArr = [], remoteArr = []) {
-  const map = new Map();
-  for (const item of [
-    ...(Array.isArray(remoteArr) ? remoteArr : []),
-    ...(Array.isArray(localArr) ? localArr : []),
-  ]) {
-    if (!item || typeof item !== 'object') continue;
-    const id =
-      item.id ||
-      `${item.title || item.text || item.device || item.dev || item.symptom || item.sym}:${item.ts || 0}`;
-    const prev = map.get(id);
-    const prevTs = Number(prev?.updatedAt || prev?.ts || 0);
-    const curTs = Number(item.updatedAt || item.ts || 0);
-    if (!prev || curTs >= prevTs) map.set(id, item);
-  }
-  return [...map.values()].sort((a, b) => Number(b.ts || 0) - Number(a.ts || 0));
-}
-
-export function mergeSyncPayloads(localData = {}, remoteData = {}) {
+export function mergeSyncPayloads(localData = {}, remoteData = {}, { now = Date.now() } = {}) {
   const merged = {};
+  const conflicts = [];
   for (const k of SYNC_ARRAY_KEYS) {
     const legacyKey = k === 'labLog' ? 'logs' : k === 'panWiki' ? 'pans' : null;
+    const altKey = k === 'labLog' ? 'notes' : null;
     const localList = Array.isArray(localData[k])
       ? localData[k]
-      : legacyKey && Array.isArray(localData[legacyKey])
-        ? localData[legacyKey]
-        : [];
+      : altKey && Array.isArray(localData[altKey])
+        ? localData[altKey]
+        : legacyKey && Array.isArray(localData[legacyKey])
+          ? localData[legacyKey]
+          : [];
     const remoteList = Array.isArray(remoteData[k])
       ? remoteData[k]
-      : legacyKey && Array.isArray(remoteData[legacyKey])
-        ? remoteData[legacyKey]
-        : [];
-    merged[k] = mergeById(localList, remoteList);
+      : altKey && Array.isArray(remoteData[altKey])
+        ? remoteData[altKey]
+        : legacyKey && Array.isArray(remoteData[legacyKey])
+          ? remoteData[legacyKey]
+          : [];
+    const res = mergeRecordLists(localList, remoteList, { storeName: k, now });
+    merged[k] = res.merged;
+    conflicts.push(...res.conflicts);
+  }
+  for (const extraStore of ['projects', 'boms', 'calcHistory', 'knowledgeProgress']) {
+    if (Array.isArray(localData[extraStore]) || Array.isArray(remoteData[extraStore])) {
+      const res = mergeRecordLists(localData[extraStore] || [], remoteData[extraStore] || [], {
+        storeName: extraStore,
+        now,
+      });
+      merged[extraStore] = res.merged;
+      conflicts.push(...res.conflicts);
+    }
   }
   const readUnion = new Set([
     ...(Array.isArray(remoteData.read) ? remoteData.read : []),
     ...(Array.isArray(localData.read) ? localData.read : []),
   ]);
-  merged.read = [...readUnion].slice(-600);
+  merged.read = [...readUnion].slice(-1000);
   if (localData.readStats || remoteData.readStats) {
     const ls = localData.readStats || { day: '', count: 0, streak: 0 };
     const rs = remoteData.readStats || { day: '', count: 0, streak: 0 };
@@ -532,7 +616,6 @@ export function mergeSyncPayloads(localData = {}, remoteData = {}) {
     merged.settings = {
       ...rset,
       ...lset,
-      // Luôn giữ khóa & workerUrl cục bộ, không ghi đè từ remote
       workerUrl: lset.workerUrl ?? '',
       geminiKey: lset.geminiKey || '',
       groqKey: lset.groqKey || '',
@@ -541,193 +624,165 @@ export function mergeSyncPayloads(localData = {}, remoteData = {}) {
       syncCode: '',
     };
   }
+  merged._conflicts = conflicts;
   return merged;
 }
 
-function bytesToBase64(bytes) {
-  if (typeof btoa === 'function') {
-    let bin = '';
-    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-    return btoa(bin);
-  }
-  return Buffer.from(bytes).toString('base64');
-}
-
-function base64ToBytes(b64) {
-  if (typeof atob === 'function') {
-    const bin = atob(String(b64 || ''));
-    const out = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-    return out;
-  }
-  return new Uint8Array(Buffer.from(String(b64 || ''), 'base64'));
-}
-
-function getSubtleCrypto() {
-  const c = typeof globalThis !== 'undefined' ? globalThis.crypto : null;
-  if (!c || !c.subtle) {
-    throw new Error('Trình duyệt cần HTTPS / Web Crypto API để đồng bộ mã hóa E2EE');
-  }
-  return c;
-}
-
-/** Dẫn xuất tách biệt authToken (gửi header X-Sync-Token) và khóa AES-256-GCM bằng PBKDF2-HMAC-SHA256 */
-export async function deriveSyncKeys(secret) {
-  const clean = String(secret || '').trim();
-  if (clean.length < MIN_SYNC_CODE_LEN) {
-    throw new Error(`Mã đồng bộ cần tối thiểu ${MIN_SYNC_CODE_LEN} ký tự`);
-  }
-  const c = getSubtleCrypto();
-  const enc = new TextEncoder();
-  const baseKey = await c.subtle.importKey('raw', enc.encode(clean), 'PBKDF2', false, [
-    'deriveBits',
-    'deriveKey',
-  ]);
-  const [authBits, encKey] = await Promise.all([
-    c.subtle.deriveBits(
-      { name: 'PBKDF2', salt: enc.encode('mmh-sync-auth-v2'), iterations: 100000, hash: 'SHA-256' },
-      baseKey,
-      256,
-    ),
-    c.subtle.deriveKey(
-      { name: 'PBKDF2', salt: enc.encode('mmh-sync-enc-v2'), iterations: 100000, hash: 'SHA-256' },
-      baseKey,
-      { name: 'AES-GCM', length: 256 },
-      false,
-      ['encrypt', 'decrypt'],
-    ),
-  ]);
-  const authToken = Array.from(new Uint8Array(authBits), (b) =>
-    b.toString(16).padStart(2, '0'),
-  ).join('');
-  return { authToken, encKey };
-}
+export const deriveSyncKeys = engineDeriveSyncKeys;
 
 export async function hashSyncCode(secret) {
-  const { authToken } = await deriveSyncKeys(secret);
+  const { authToken } = await engineDeriveSyncKeys(secret);
   return authToken;
 }
 
-export async function encryptSyncPayload(snapshot, secretOrKey) {
-  const c = getSubtleCrypto();
-  const encKey =
-    typeof secretOrKey === 'string' ? (await deriveSyncKeys(secretOrKey)).encKey : secretOrKey;
-  const iv = new Uint8Array(12);
-  c.getRandomValues(iv);
-  const plainBytes = new TextEncoder().encode(JSON.stringify(snapshot));
-  const cipherBuf = await c.subtle.encrypt({ name: 'AES-GCM', iv }, encKey, plainBytes);
-  return {
-    v: 2,
-    alg: 'AES-256-GCM',
-    iv: bytesToBase64(iv),
-    ct: bytesToBase64(new Uint8Array(cipherBuf)),
-  };
-}
-
-export async function decryptSyncPayload(envelope, secretOrKey) {
-  if (
-    !envelope ||
-    envelope.v !== 2 ||
-    envelope.alg !== 'AES-256-GCM' ||
-    !envelope.iv ||
-    !envelope.ct
-  ) {
-    throw new Error('Gói đồng bộ không đúng định dạng mã hóa E2EE v2');
-  }
-  const c = getSubtleCrypto();
-  const encKey =
-    typeof secretOrKey === 'string' ? (await deriveSyncKeys(secretOrKey)).encKey : secretOrKey;
-  try {
-    const iv = base64ToBytes(envelope.iv);
-    const ct = base64ToBytes(envelope.ct);
-    const plainBuf = await c.subtle.decrypt({ name: 'AES-GCM', iv }, encKey, ct);
-    const decoded = JSON.parse(new TextDecoder().decode(plainBuf));
-    if (envelope.syncedAt) decoded.syncedAt = envelope.syncedAt;
-    return decoded;
-  } catch (_) {
-    throw new Error('Giải mã đồng bộ thất bại — kiểm tra lại mã đồng bộ bí mật');
-  }
-}
+export const encryptSyncPayload = engineEncryptSyncPayload;
+export const decryptSyncPayload = engineDecryptSyncPayload;
 
 function syncEndpoint() {
   const base = (getSettings().workerUrl || '').trim().replace(/\/+$/, '');
   return `${base}/api/sync`;
 }
 
-function buildSyncSnapshot() {
+async function buildSyncSnapshot(db = getDB()) {
   const full = exportAll({ includeKey: false });
-  const keep = {};
-  for (const k of [...SYNC_ARRAY_KEYS, 'read', 'readStats', 'settings']) {
+  const dbSnap = await readDbSnapshot(db);
+  const keep = { ...dbSnap };
+  // Đồng bộ chéo với legacy keys để giữ tương thích v1 <-> v2
+  if (Array.isArray(dbSnap.notes) && dbSnap.notes.length) keep.labLog = dbSnap.notes;
+  else if (full.data.labLog) keep.notes = full.data.labLog;
+
+  for (const k of ['read', 'readStats', 'settings']) {
     if (full.data[k] !== undefined) keep[k] = full.data[k];
   }
   if (keep.settings) {
     keep.settings = {
-      ...keep.settings,
+      ...sanitizeObjectSecrets(keep.settings),
       workerUrl: '',
-      geminiKey: '',
-      groqKey: '',
-      azureSpeechKey: '',
-      fptKey: '',
-      syncCode: '',
     };
   }
-  return { app: APP_ID, version: 2, exportedAt: full.exportedAt, data: keep };
+  return { app: MECHAHUB_APP_ID, version: 3, exportedAt: full.exportedAt, data: keep };
 }
 
 export async function cloudSync(mode = 'merge', secretCode = getSettings().syncCode) {
   const { authToken, encKey } = await deriveSyncKeys(secretCode);
   const url = syncEndpoint();
+  const db = getDB();
+  let lastClockSkewWarning = false;
 
-  const fetchRemote = async () => {
-    const r = await fetch(url, {
-      method: 'GET',
-      cache: 'no-store',
-      headers: { 'X-Sync-Token': authToken },
-    });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);
-    if (j.empty || !j.payload) return null;
-    return decryptSyncPayload(j.payload, encKey);
-  };
+  const fetchRemote = async () =>
+    withExponentialBackoff(
+      async () => {
+        const r = await fetch(url, {
+          method: 'GET',
+          cache: 'no-store',
+          headers: { 'X-Sync-Token': authToken },
+        });
+        const j = await r.json().catch(() => ({}));
+        if (j.serverTime) {
+          const skew = checkClockSkew(j.serverTime);
+          if (skew.warning) lastClockSkewWarning = true;
+        }
+        if (!r.ok) {
+          const err = new Error(j.error || `HTTP ${r.status}`);
+          err.status = r.status;
+          throw err;
+        }
+        if (j.empty || !j.payload) return { remote: null, revision: 0 };
+        const remote = await decryptSyncPayload(j.payload, encKey);
+        return { remote, revision: Number(j.revision ?? j.payload?.rev) || 1 };
+      },
+      { shouldRetry: (err) => !err.status || err.status >= 500 || err.status === 429 },
+    );
 
-  const pushPayload = async (snapshot) => {
-    const encrypted = await encryptSyncPayload(snapshot, encKey);
-    const r = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Sync-Token': authToken },
-      body: JSON.stringify({ payload: encrypted }),
-    });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);
-    return j.syncedAt || Date.now();
-  };
+  const pushPayload = async (snapshot, expectedRevision = null) =>
+    withExponentialBackoff(
+      async () => {
+        const encrypted = await encryptSyncPayload(snapshot, encKey, {
+          rev: (expectedRevision ?? 0) + 1,
+          deviceId: getDeviceId(),
+        });
+        const bodyObj = { payload: encrypted };
+        if (expectedRevision !== null && expectedRevision !== undefined) {
+          bodyObj.expectedRevision = expectedRevision;
+        }
+        const r = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Sync-Token': authToken },
+          body: JSON.stringify(bodyObj),
+        });
+        const j = await r.json().catch(() => ({}));
+        if (r.status === 409) {
+          const err = new Error(j.error || 'Xung đột phiên bản đồng bộ');
+          err.status = 409;
+          err.remoteEnvelope = j.payload || null;
+          err.revision = Number(j.revision) || 0;
+          throw err;
+        }
+        if (!r.ok) {
+          const err = new Error(j.error || `HTTP ${r.status}`);
+          err.status = r.status;
+          throw err;
+        }
+        return { syncedAt: j.syncedAt || Date.now(), revision: Number(j.revision) || 1 };
+      },
+      { shouldRetry: (err) => !err.status || err.status >= 500 || err.status === 429 },
+    );
 
-  const localSnap = buildSyncSnapshot();
-  let syncedAt = Date.now();
-
-  if (mode === 'push') {
-    syncedAt = await pushPayload(localSnap);
-  } else if (mode === 'pull') {
-    const remote = await fetchRemote();
-    if (!remote?.data) throw new Error('Chưa có bản đồng bộ nào trên Cloud cho mã này');
-    importAll(remote, { fromRemote: true });
-    syncedAt = remote.syncedAt || Date.now();
-  } else {
-    const remote = await fetchRemote();
-    const mergedData = remote?.data
-      ? mergeSyncPayloads(localSnap.data, remote.data)
-      : localSnap.data;
-    const mergedSnap = {
-      app: APP_ID,
-      version: 2,
-      exportedAt: new Date().toISOString(),
-      data: mergedData,
-    };
-    importAll(mergedSnap, { fromRemote: true });
-    syncedAt = await pushPayload(mergedSnap);
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    await markPendingSync(db);
+    throw new Error('Đang ngoại tuyến — thay đổi đã được xếp hàng đồng bộ khi có mạng');
   }
 
+  let syncedAt = Date.now();
+  let finalRevision = 1;
+
+  if (mode === 'push') {
+    const localSnap = await buildSyncSnapshot(db);
+    const res = await pushPayload(localSnap, null);
+    syncedAt = res.syncedAt;
+    finalRevision = res.revision;
+  } else if (mode === 'pull') {
+    const { remote, revision } = await fetchRemote();
+    if (!remote?.data) throw new Error('Chưa có bản đồng bộ nào trên Cloud cho mã này');
+    const normalized = mergeFullSnapshots({}, remote.data);
+    await applyMergedSnapshotToDb(normalized.data, [], db);
+    importAll(remote, { fromRemote: true });
+    syncedAt = remote.syncedAt || Date.now();
+    finalRevision = revision;
+  } else {
+    // Merge 2 chiều kèm tự động xử lý 409 Conflict (tối đa 3 vòng)
+    for (let round = 0; round < 3; round++) {
+      const localSnap = await buildSyncSnapshot(db);
+      const { remote, revision } = await fetchRemote();
+      const { data: mergedDbData, conflicts } = remote?.data
+        ? mergeFullSnapshots(localSnap.data, remote.data)
+        : { data: localSnap.data, conflicts: [] };
+      const mergedSnap = {
+        app: MECHAHUB_APP_ID,
+        version: 3,
+        exportedAt: new Date().toISOString(),
+        data: mergedDbData,
+      };
+      await applyMergedSnapshotToDb(mergedDbData, conflicts, db);
+      // Giữ đồng bộ các khóa read/readStats/settings nhẹ
+      importAll(mergedSnap, { fromRemote: true });
+      try {
+        const res = await pushPayload(mergedSnap, revision);
+        syncedAt = res.syncedAt;
+        finalRevision = res.revision;
+        break;
+      } catch (err) {
+        if (err.status === 409 && round < 2) continue;
+        throw err;
+      }
+    }
+  }
+
+  await clearPendingSync(finalRevision, db);
   store.set('lastCloudSync', syncedAt);
+  if (lastClockSkewWarning && typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('mechahub:clock-skew'));
+  }
   return syncedAt;
 }
 
