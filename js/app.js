@@ -5,7 +5,8 @@ import * as telemetry from './telemetry.js';
 import * as feeds from './feeds.js';
 import * as tts from './tts.js';
 import { SPARKS, dailySparkIndex } from './data/sparks.js';
-import { initCommandPalette, openCommandPalette } from './core/search.js';
+import { initCommandPalette, openCommandPalette, registerSearchCalculators } from './core/search.js';
+import { CALCULATOR_CATALOG } from './calculators/registry.js';
 import { initDashboard } from './modules/dashboard.js';
 
 const VALID_ROUTES = ['today', 'news', 'tools', 'projects', 'repair', 'knowledge', 'notes', 'settings'];
@@ -647,6 +648,7 @@ function boot() {
   window.addEventListener('offline', () => updateSyncLED());
 
   initNavigation();
+  registerSearchCalculators(CALCULATOR_CATALOG);
   initCommandPalette({ onNavigate: (route, payload) => switchTab(route, payload) });
   initDashboard();
   initSpark();

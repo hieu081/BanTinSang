@@ -9,6 +9,7 @@ import { store, getSettings } from './storage.js';
 import { callGemini, callGeminiPro, hasAIKey } from './feeds.js';
 import * as tts from './tts.js';
 import { $, $$, esc, num, toast } from './utils.js';
+import { initToolsPro, selectCalculator } from './modules/tools-pro.js';
 
 /* ==========================================================================
    1. HÀM TOÁN HỌC THUẦN (exported để kiểm thử & tái sử dụng)
@@ -759,7 +760,31 @@ const optList = (filterFn, selectedId) =>
     )
     .join('');
 
+export function openFromSearch(payload = {}) {
+  if (payload.calcId) {
+    if (selectCalculator(payload.calcId)) return;
+  }
+  if (payload.toolSection === 'pinout') {
+    const el = $('#tool-pinout');
+    if (el) {
+      el.open = true;
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  } else if (payload.toolSection === 'parts') {
+    const el = $('#tool-parts');
+    if (el) {
+      el.open = true;
+      if (payload.query && $('#parts-q')) {
+        $('#parts-q').value = payload.query;
+        $('#parts-q').dispatchEvent(new Event('input'));
+      }
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
+}
+
 export function init() {
+  initToolsPro();
   const root = $('#tools-root');
   if (!root) return;
 
