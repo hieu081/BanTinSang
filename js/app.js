@@ -1,15 +1,23 @@
-// app.js — Điều phối 4 tab, vòng đời ứng dụng, đồng hồ, Spark offline, TTS, iOS Banner, Service Worker
-import { store, sync, getSettings, migrateLegacyStorage } from './storage.js';
+// app.js — MechaHub v2.0.0: Điều phối 8 không gian làm việc, Sidebar, Dashboard, Command Palette (Ctrl+K), Safe SW Update
+import { store, sync, getSettings, saveSettings, migrateLegacyStorage } from './storage.js';
 import { $, $$, esc, toast } from './utils.js';
 import * as telemetry from './telemetry.js';
 import * as feeds from './feeds.js';
 import * as tts from './tts.js';
 import { SPARKS, dailySparkIndex } from './data/sparks.js';
+import { initCommandPalette, openCommandPalette } from './core/search.js';
+import { initDashboard } from './modules/dashboard.js';
+
+const VALID_ROUTES = ['today', 'news', 'tools', 'projects', 'repair', 'knowledge', 'notes', 'settings'];
 
 let toolsReady = null;
 let notesReady = null;
+let settingsReady = null;
+let projectsReady = null;
+let repairReady = null;
+let knowledgeReady = null;
 
-function ensureTools() {
+function ensureTools(payload = {}) {
   if (!toolsReady) {
     toolsReady = import('./tools.js')
       .then((m) => {
@@ -21,14 +29,33 @@ function ensureTools() {
         console.error('[tools] load error:', err);
       });
   }
-  return toolsReady;
+  return toolsReady.then((m) => {
+    if (m && payload && (payload.calcId || payload.toolSection)) {
+      m.openFromSearch?.(payload);
+    }
+    return m;
+  });
 }
 
-function ensureNotes() {
-  if (!notesReady) {
-    notesReady = Promise.all([import('./notes.js'), import('./settings.js')])
-      .then(([n, s]) => {
+function ensureSettings() {
+  if (!settingsReady) {
+    settingsReady = import('./settings.js')
+      .then((s) => {
         s.init();
+        return s;
+      })
+      .catch((err) => {
+        settingsReady = null;
+        console.error('[settings] load error:', err);
+      });
+  }
+  return settingsReady;
+}
+
+function ensureNotes(payload = {}) {
+  if (!notesReady) {
+    notesReady = Promise.all([import('./notes.js'), ensureSettings()])
+      .then(([n, s]) => {
         n.init();
         return { n, s };
       })
@@ -37,30 +64,129 @@ function ensureNotes() {
         console.error('[notes] load error:', err);
       });
   }
-  return notesReady;
+  return notesReady.then((res) => {
+    if (payload?.pane) {
+      const btn = $(`#notes-seg button[data-pane="${payload.pane}"]`);
+      btn?.click();
+    }
+    return res;
+  });
 }
 
-/* ---------- Đồng hồ & Lời chào ---------- */
+function ensureProjects(payload = {}) {
+  if (!projectsReady) {
+    projectsReady = import('./modules/projects.js')
+      .then((m) => {
+        m.init();
+        return m;
+      })
+      .catch(() => {
+        // Fallback trước Phase 4: dẫn sang Lab Log & BOM hiện có
+        const root = $('#projects-root');
+        if (root && !root.dataset.fallback) {
+          root.dataset.fallback = '1';
+          root.innerHTML = `<div class="card"><div class="card-head"><div class="card-title">📁 Project Workspace &amp; BOM</div></div><p class="small muted">Đang chuẩn bị không gian quản lý dự án &amp; BOM. Bạn có thể quản lý nhanh tại Lab Log &amp; BOM.</p><button class="btn primary" data-goto="notes" type="button">Mở Lab Log &amp; BOM</button></div>`;
+        }
+        projectsReady = null;
+      });
+  }
+  return projectsReady?.then((m) => {
+    if (m && payload?.projectId) m.selectProject?.(payload.projectId);
+    return m;
+  });
+}
+
+function ensureRepair(payload = {}) {
+  if (!repairReady) {
+    repairReady = import('./modules/repair-studio.js')
+      .then((m) => {
+        m.init();
+        return m;
+      })
+      .catch(() => {
+        const root = $('#repair-root');
+        if (root && !root.dataset.fallback) {
+          root.dataset.fallback = '1';
+          root.innerHTML = `<div class="card"><div class="card-head"><div class="card-title">🔧 Repair Studio</div></div><p class="small muted">Mở nhanh sổ sửa máy, pan bệnh hoặc tra mã lỗi E0–E8.</p><div class="btn-row"><button class="btn primary" data-goto="notes" type="button">Mở Sổ sửa máy</button><button class="btn" data-goto="tools" type="button">Tra mã lỗi &amp; VOM</button></div></div>`;
+        }
+        repairReady = null;
+      });
+  }
+  return repairReady?.then((m) => {
+    if (m && payload && (payload.repairId || payload.query)) m.openFromSearch?.(payload);
+    return m;
+  });
+}
+
+function ensureKnowledge(payload = {}) {
+  if (!knowledgeReady) {
+    knowledgeReady = import('./modules/knowledge.js')
+      .then((m) => {
+        m.init();
+        return m;
+      })
+      .catch(() => {
+        // Hiển thị danh sách tra cứu 75 thẻ ngay lập tức trong Phase 2
+        const root = $('#knowledge-root');
+        if (root && !root.dataset.fallback) {
+          root.dataset.fallback = '1';
+          root.innerHTML = `
+            <div class="card">
+              <div class="card-head"><div class="card-title">📚 Thư viện ${SPARKS.length} thẻ kiến thức Cơ điện tử</div><span class="tag cyan">100% Offline</span></div>
+              <input class="input" id="kb-quick-search" type="search" placeholder="Tìm nhanh kiến thức (VD: PID, MOSFET, STM32, Encoder, FOC…)" style="margin-bottom:10px" aria-label="Tìm kiếm kiến thức">
+              <ul class="list" id="kb-quick-list">${SPARKS.slice(0, 20)
+                .map(
+                  (sp) =>
+                    `<li class="list-item"><div class="body"><div class="title">#${sp.id} · ${esc(sp.title)}</div><div class="small muted" style="margin-top:2px">${esc(sp.body)}</div><div class="meta"><span class="tag cyan">${esc(sp.group)}</span>${sp.formula ? `<span class="tag mono">${esc(sp.formula)}</span>` : ''}</div></div></li>`,
+                )
+                .join('')}</ul>
+            </div>`;
+          $('#kb-quick-search')?.addEventListener('input', (e) => {
+            const q = e.target.value.trim().toLowerCase();
+            const matched = q
+              ? SPARKS.filter((x) => `${x.title} ${x.group} ${x.body} ${x.formula || ''}`.toLowerCase().includes(q))
+              : SPARKS.slice(0, 20);
+            $('#kb-quick-list').innerHTML = matched.length
+              ? matched
+                  .slice(0, 40)
+                  .map(
+                    (sp) =>
+                      `<li class="list-item"><div class="body"><div class="title">#${sp.id} · ${esc(sp.title)}</div><div class="small muted" style="margin-top:2px">${esc(sp.body)}</div><div class="meta"><span class="tag cyan">${esc(sp.group)}</span>${sp.formula ? `<span class="tag mono">${esc(sp.formula)}</span>` : ''}</div></div></li>`,
+                  )
+                  .join('')
+              : '<div class="empty">Không tìm thấy bài kiến thức khớp.</div>';
+          });
+        }
+        knowledgeReady = null;
+      });
+  }
+  return knowledgeReady?.then((m) => {
+    if (m && payload?.sparkId) m.openSpark?.(payload.sparkId);
+    return m;
+  });
+}
+
+/* ---------- Đồng hồ & Lời chào trung lập (không hardcode tên cá nhân) ---------- */
 function greetingInfo(d = new Date()) {
   const h = d.getHours();
   if (h < 11)
     return {
-      title: 'Chào buổi sáng, Hiếu!',
-      sub: 'Kiểm tra telemetry môi trường & điểm tin Cơ điện tử.',
+      title: 'Chào buổi sáng, Kỹ sư!',
+      sub: 'Kiểm tra telemetry môi trường, dự án & điểm tin Cơ điện tử.',
     };
   if (h < 14)
     return {
-      title: 'Chào buổi trưa, Hiếu!',
-      sub: 'Cập nhật nhanh bản tin kỹ thuật & trạng thái phòng lab.',
+      title: 'Chào buổi trưa!',
+      sub: 'Cập nhật nhanh bản tin kỹ thuật & trạng thái phòng Lab.',
     };
   if (h < 18)
     return {
-      title: 'Chào buổi chiều, Hiếu!',
-      sub: 'Tiếp tục dự án — tra cứu nhanh Lab Tools & Radar tin.',
+      title: 'Chào buổi chiều!',
+      sub: 'Tiếp tục dự án — tra cứu nhanh Lab Tools Pro & Radar tin.',
     };
   return {
-    title: 'Chào buổi tối, Hiếu!',
-    sub: 'Tổng kết Lab Log & ôn 1 phút kiến thức Cơ điện tử.',
+    title: 'Chào buổi tối!',
+    sub: 'Tổng kết nhật ký kỹ thuật & ôn tập kiến thức Cơ điện tử.',
   };
 }
 
@@ -68,18 +194,23 @@ function updateClock() {
   const d = new Date();
   const days = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
   const p = (n) => String(n).padStart(2, '0');
-  $('#clock').textContent =
-    `${days[d.getDay()]} ${p(d.getDate())}/${p(d.getMonth() + 1)} · ${p(d.getHours())}:${p(d.getMinutes())}`;
+  const clockEl = $('#clock');
+  if (clockEl) {
+    clockEl.textContent = `${days[d.getDay()]} ${p(d.getDate())}/${p(d.getMonth() + 1)} · ${p(d.getHours())}:${p(d.getMinutes())}`;
+  }
   const g = greetingInfo(d);
-  $('#greet-title').textContent = g.title;
-  $('#greet-sub').textContent = g.sub;
+  const gt = $('#greet-title');
+  const gs = $('#greet-sub');
+  if (gt) gt.textContent = g.title;
+  if (gs) gs.textContent = g.sub;
 }
 
-/* ---------- Đèn LED trạng thái đồng bộ ---------- */
+/* ---------- Đèn LED trạng thái đồng bộ & Online/Offline ---------- */
 function updateSyncLED(state = sync.state()) {
   const led = $('#sync-led');
   const lbl = $('#sync-label');
   const btn = $('#refresh-btn');
+  if (!led || !lbl || !btn) return;
   led.className = 'led';
   if (state === 'sync') {
     led.classList.add('sync');
@@ -91,22 +222,28 @@ function updateSyncLED(state = sync.state()) {
     btn.classList.remove('spinning');
   } else {
     led.classList.add('ok');
-    lbl.textContent = 'Mới nhất';
+    lbl.textContent = 'Trực tuyến';
     btn.classList.remove('spinning');
   }
 }
 
-/* ---------- Thẻ "1 phút ôn kỹ thuật" (Offline) ---------- */
+/* ---------- Thẻ "Kiến thức trong ngày" (Offline) ---------- */
 let sparkIdx = dailySparkIndex();
 
 function renderSpark(isDaily = true) {
   const sp = SPARKS[sparkIdx];
-  $('#spark-index').textContent = `#${sp.id}/${SPARKS.length}`;
-  $('#spark-hint').textContent = isDaily
-    ? 'Thẻ cố định hôm nay · 100% Offline'
-    : 'Thẻ ôn ngẫu nhiên · 100% Offline';
+  const idxEl = $('#spark-index');
+  const hintEl = $('#spark-hint');
+  const bodyEl = $('#spark-body');
+  if (!sp || !bodyEl) return;
+  if (idxEl) idxEl.textContent = `#${sp.id}/${SPARKS.length}`;
+  if (hintEl) {
+    hintEl.textContent = isDaily
+      ? 'Thẻ cố định hôm nay · 100% Offline'
+      : 'Thẻ ôn ngẫu nhiên · 100% Offline';
+  }
   const advBadge = sp.level === 'advanced' ? ' <span class="tag amber">🔥 Nâng cao</span>' : '';
-  $('#spark-body').innerHTML = `
+  bodyEl.innerHTML = `
     <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
       <span class="tag cyan spark-group">${esc(sp.group)}</span>${advBadge}
     </div>
@@ -121,7 +258,7 @@ function openSparkSearch() {
   const wrap = document.createElement('div');
   wrap.className = 'sheet-backdrop';
   wrap.innerHTML = `
-    <div class="sheet" style="max-height:82vh;display:flex;flex-direction:column" role="dialog" aria-modal="true" aria-label="Tra cứu 55 thẻ ôn kỹ thuật">
+    <div class="sheet" style="max-height:82vh;display:flex;flex-direction:column" role="dialog" aria-modal="true" aria-label="Tra cứu ${SPARKS.length} thẻ ôn kỹ thuật">
       <div class="grab"></div>
       <h3>🔍 Tra nhanh ${SPARKS.length} thẻ ôn Cơ điện tử</h3>
       <input class="input" id="sp-q" placeholder="Tìm: PID, MOSFET, I2C, Encoder, FOC, Vitme…" autocomplete="off" style="margin-bottom:8px">
@@ -208,7 +345,7 @@ async function askAISparkExample() {
   });
   document.body.appendChild(wrap);
   try {
-    const prompt = `Bạn là kỹ sư Cơ điện tử hướng dẫn cho Hiếu. Với chủ đề "${sp.title}" (${sp.body}), hãy đưa ra 1 ví dụ thực chiến cực ngắn gọn bằng tiếng Việt gồm:
+    const prompt = `Bạn là kỹ sư Cơ điện tử hướng dẫn thực hành. Với chủ đề "${sp.title}" (${sp.body}), hãy đưa ra 1 ví dụ thực chiến cực ngắn gọn bằng tiếng Việt gồm:
 1) Tình huống áp dụng thực tế (2 câu).
 2) 1 đoạn code C/STM32/Arduino hoặc thông số linh kiện/đấu nối mẫu thật súc tích.
 3) 1 lỗi hay gặp nhất cần tránh.`;
@@ -253,11 +390,11 @@ function initSpark() {
   });
   $('#spark-ai-ask')?.addEventListener('click', askAISparkExample);
   $('#spark-search')?.addEventListener('click', openSparkSearch);
-  $('#spark-today').addEventListener('click', () => {
+  $('#spark-today')?.addEventListener('click', () => {
     sparkIdx = dailySparkIndex();
     renderSpark(true);
   });
-  $('#spark-next').addEventListener('click', () => {
+  $('#spark-next')?.addEventListener('click', () => {
     let next = sparkIdx;
     while (next === sparkIdx && SPARKS.length > 1) {
       next = Math.floor(Math.random() * SPARKS.length);
@@ -267,34 +404,131 @@ function initSpark() {
   });
 }
 
-/* ---------- Điều hướng 4 Tab (Lazy-load Tab 3 & Tab 4 để mở app siêu nhanh) ---------- */
-function switchTab(name) {
-  $$('.tab').forEach((s) => s.classList.toggle('active', s.dataset.tab === name));
-  $$('#tabbar button').forEach((b) => b.classList.toggle('active', b.dataset.tab === name));
-  store.set('activeTab', name);
-  if (name === 'news') feeds.onTabVisible?.();
-  if (name === 'tools') ensureTools();
-  if (name === 'notes') ensureNotes();
+/* ---------- Điều hướng 8 không gian làm việc (Lazy-load từng module) ---------- */
+export function switchTab(name, payload = {}) {
+  const target = VALID_ROUTES.includes(name) ? name : 'today';
+  $$('.tab').forEach((s) => s.classList.toggle('active', s.dataset.tab === target));
+  $$('#sidebar-nav button[data-tab], #tabbar button[data-tab]').forEach((b) =>
+    b.classList.toggle('active', b.dataset.tab === target),
+  );
+  store.set('activeTab', target);
+
+  if (target === 'news') feeds.onTabVisible?.();
+  if (target === 'tools') ensureTools(payload);
+  if (target === 'projects') ensureProjects(payload);
+  if (target === 'repair') ensureRepair(payload);
+  if (target === 'knowledge') ensureKnowledge(payload);
+  if (target === 'notes') ensureNotes(payload);
+  if (target === 'settings') ensureSettings();
   window.scrollTo({ top: 0, behavior: 'instant' });
 }
 
-function initTabs() {
-  $('#tabbar').addEventListener('click', (e) => {
+function openMobileMoreMenu() {
+  const wrap = document.createElement('div');
+  wrap.className = 'sheet-backdrop';
+  wrap.innerHTML = `
+    <div class="sheet" role="dialog" aria-modal="true" aria-label="Menu chức năng mở rộng">
+      <div class="grab"></div>
+      <h3>Không gian làm việc</h3>
+      <div class="quick-tool-grid" style="margin-bottom:12px">
+        <button type="button" class="quick-tool-btn" data-more-tab="repair"><b>🔧 Repair Studio</b><span class="tiny muted">Sổ sửa chữa &amp; Pan bệnh</span></button>
+        <button type="button" class="quick-tool-btn" data-more-tab="knowledge"><b>📚 Knowledge Base</b><span class="tiny muted">Kho kiến thức Cơ điện tử</span></button>
+        <button type="button" class="quick-tool-btn" data-more-tab="notes"><b>📝 Notes &amp; Bookmarks</b><span class="tiny muted">Lab Log &amp; Đã lưu</span></button>
+        <button type="button" class="quick-tool-btn" data-more-tab="settings"><b>⚙ Cài đặt</b><span class="tiny muted">Theme, Sync, Backup</span></button>
+      </div>
+      <button type="button" class="btn ghost block" data-close>Đóng</button>
+    </div>`;
+  wrap.addEventListener('click', (e) => {
+    if (e.target === wrap || e.target.closest('[data-close]')) {
+      wrap.remove();
+      return;
+    }
+    const b = e.target.closest('[data-more-tab]');
+    if (b) {
+      switchTab(b.dataset.moreTab);
+      wrap.remove();
+    }
+  });
+  document.body.appendChild(wrap);
+}
+
+function initNavigation() {
+  $('#sidebar-nav')?.addEventListener('click', (e) => {
     const b = e.target.closest('button[data-tab]');
     if (b) switchTab(b.dataset.tab);
   });
+
+  $('#tabbar')?.addEventListener('click', (e) => {
+    if (e.target.closest('#mobile-more-btn')) {
+      openMobileMoreMenu();
+      return;
+    }
+    const b = e.target.closest('button[data-tab]');
+    if (b) switchTab(b.dataset.tab);
+  });
+
   document.addEventListener('click', (e) => {
     const g = e.target.closest('[data-goto]');
-    if (g) switchTab(g.dataset.goto);
+    if (g) {
+      switchTab(g.dataset.goto);
+      return;
+    }
+    const calcBtn = e.target.closest('[data-open-calc]');
+    if (calcBtn) {
+      switchTab('tools', { calcId: calcBtn.dataset.openCalc });
+    }
   });
-  // Sub-tabs trong Tab 4 (Lab Log / Đã lưu / Cài đặt)
-  $('#notes-seg').addEventListener('click', (e) => {
+
+  // Sub-tabs trong Notes (chuyển Cài đặt sang view settings chuyên biệt để không trùng DOM ID)
+  $('#notes-seg')?.addEventListener('click', (e) => {
     const b = e.target.closest('button[data-pane]');
     if (!b) return;
+    if (b.dataset.pane === 'settings') {
+      switchTab('settings');
+      return;
+    }
     $$('#notes-seg button').forEach((x) => x.classList.toggle('active', x === b));
     $$('.notes-pane').forEach((p) => {
       p.hidden = p.dataset.pane !== b.dataset.pane;
     });
+  });
+
+  // Collapsible Sidebar + ghi nhớ bố cục
+  const shell = $('#app-shell');
+  const toggleBtn = $('#sidebar-toggle');
+  if (shell && store.get('sidebarCollapsed', false)) {
+    shell.classList.add('sidebar-collapsed');
+    toggleBtn?.setAttribute('aria-expanded', 'false');
+  }
+  toggleBtn?.addEventListener('click', () => {
+    const collapsed = shell.classList.toggle('sidebar-collapsed');
+    toggleBtn.setAttribute('aria-expanded', String(!collapsed));
+    store.set('sidebarCollapsed', collapsed);
+  });
+
+  // Quick Theme Toggle trên Topbar
+  $('#theme-quick-btn')?.addEventListener('click', () => {
+    const curResolved = document.documentElement.getAttribute('data-theme') || 'dark';
+    const next = curResolved === 'dark' ? 'light' : 'dark';
+    saveSettings({ theme: next });
+    document.documentElement.setAttribute('data-theme', next);
+    const meta = $('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', next === 'light' ? '#EEF2F7' : '#0b111e');
+    toast(next === 'light' ? '☀️ Đã chuyển sang giao diện Sáng' : '🌙 Đã chuyển sang giao diện Tối');
+  });
+
+  // Global Search button
+  $('#global-search-btn')?.addEventListener('click', () => openCommandPalette());
+
+  // Phím tắt Alt+1..8 điều hướng nhanh trên Desktop
+  document.addEventListener('keydown', (e) => {
+    if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+      const n = Number(e.key);
+      if (n >= 1 && n <= VALID_ROUTES.length) {
+        e.preventDefault();
+        switchTab(VALID_ROUTES[n - 1]);
+      }
+    }
   });
 }
 
@@ -307,16 +541,66 @@ function initIOSBanner() {
   const isStandalone =
     window.navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
   const banner = $('#ios-banner');
-  if (isIOS && isSafari && !isStandalone && !dismissed) {
+  if (isIOS && isSafari && !isStandalone && !dismissed && banner) {
     banner.hidden = false;
   }
-  $('#ios-banner-close').addEventListener('click', () => {
-    banner.hidden = true;
+  $('#ios-banner-close')?.addEventListener('click', () => {
+    if (banner) banner.hidden = true;
     store.set('iosBannerDismissed', true);
   });
 }
 
-/* ---------- Tạo danh sách đọc TTS (ngắn gọn, trực tiếp, không rườm rà) ---------- */
+/* ---------- Vòng đời Service Worker an toàn (không reload đột ngột mất dữ liệu đang nhập) ---------- */
+function initServiceWorker() {
+  if (!('serviceWorker' in navigator)) return;
+  let waitingWorker = null;
+  let userApprovedUpdate = false;
+  const banner = $('#sw-update-banner');
+
+  const showUpdateBanner = (worker) => {
+    waitingWorker = worker;
+    if (banner) banner.hidden = false;
+  };
+
+  $('#sw-update-apply')?.addEventListener('click', () => {
+    if (waitingWorker) {
+      userApprovedUpdate = true;
+      waitingWorker.postMessage({ type: 'SKIP_WAITING' });
+    }
+  });
+  $('#sw-update-later')?.addEventListener('click', () => {
+    if (banner) banner.hidden = true;
+  });
+
+  let refreshing = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!userApprovedUpdate || refreshing) return;
+    refreshing = true;
+    location.reload();
+  });
+
+  navigator.serviceWorker
+    .register('./sw.js')
+    .then((reg) => {
+      if (reg.waiting && navigator.serviceWorker.controller) {
+        showUpdateBanner(reg.waiting);
+      }
+      reg.addEventListener('updatefound', () => {
+        const nw = reg.installing;
+        if (!nw) return;
+        nw.addEventListener('statechange', () => {
+          if (nw.state === 'installed' && navigator.serviceWorker.controller) {
+            showUpdateBanner(nw);
+          }
+        });
+      });
+    })
+    .catch((err) => {
+      console.warn('[sw] Không đăng ký được Service Worker:', err.message);
+    });
+}
+
+/* ---------- Tạo danh sách đọc TTS ---------- */
 function buildTTSQueue() {
   const g = greetingInfo();
   const q = [];
@@ -348,7 +632,6 @@ async function refreshAll(force = false) {
 
 /* ---------- Khởi chạy ---------- */
 function boot() {
-  // Chạy migration tự động & idempotent từ localStorage -> IndexedDB (không chặn khởi động UI)
   migrateLegacyStorage().catch((err) => {
     console.warn('[migration] Lỗi migration IndexedDB:', err);
   });
@@ -363,19 +646,20 @@ function boot() {
   });
   window.addEventListener('offline', () => updateSyncLED());
 
-  initTabs();
+  initNavigation();
+  initCommandPalette({ onNavigate: (route, payload) => switchTab(route, payload) });
+  initDashboard();
   initSpark();
   telemetry.init();
   feeds.init();
   tts.init({ build: buildTTSQueue });
   initIOSBanner();
 
-  $('#refresh-btn').addEventListener('click', () => {
+  $('#refresh-btn')?.addEventListener('click', () => {
     refreshAll(true);
     toast('Đang đồng bộ thời tiết & bản tin…');
   });
 
-  // Nút Podcast AI Sáng nay (1 chạm tổng hợp cả ngày & đọc xuyên suốt)
   const podBtn = $('#tts-podcast-ai');
   const syncPodBtn = () => {
     if (podBtn) podBtn.hidden = !feeds.hasAIKey();
@@ -384,7 +668,7 @@ function boot() {
   podBtn?.addEventListener('click', async () => {
     podBtn.disabled = true;
     const oldTxt = podBtn.textContent;
-    podBtn.textContent = '✨ Gemini đang biên tập bản tin hôm nay…';
+    podBtn.textContent = '✨ Đang biên tập bản tin hôm nay…';
     try {
       const wxText = (telemetry.speech() || []).map((s) => s.text).join(' ');
       const segs = await feeds.buildAIPodcast(wxText, false);
@@ -404,7 +688,6 @@ function boot() {
     if (e.detail.keys.includes('geminiKey') || e.detail.keys.includes('groqKey')) syncPodBtn();
   });
 
-  // Đồng bộ ngầm theo thứ tự ưu tiên (Thời tiết trước, 9 nguồn tin sau 900ms) để tối ưu tốc độ khởi động trên 4G
   if (!getSettings().saveData4G) {
     setTimeout(() => {
       telemetry.refresh(false).finally(() => tts.warmUp());
@@ -415,12 +698,7 @@ function boot() {
     toast('📶 Đang bật Tiết kiệm 4G — bấm ↻ khi muốn tải tin mới');
   }
 
-  // Đăng ký Service Worker
-  if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('./sw.js').catch((err) => {
-      console.warn('[sw] Không đăng ký được Service Worker:', err.message);
-    });
-  }
+  initServiceWorker();
 }
 
 boot();

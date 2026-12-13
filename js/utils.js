@@ -189,6 +189,17 @@ export const debounce = (fn, ms = 250) => {
   };
 };
 
+/** Chuẩn hóa tiếng Việt (bỏ dấu + chữ thường) để tìm kiếm có dấu & không dấu */
+export function normalizeVi(str = '') {
+  return String(str ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
+    .toLowerCase()
+    .trim();
+}
+
 /** Parse số từ input (chấp nhận dấu phẩy thập phân kiểu VN) */
 export function num(v) {
   if (typeof v === 'number') return v;

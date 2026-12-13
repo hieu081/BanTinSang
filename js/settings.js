@@ -48,7 +48,7 @@ export function render() {
       <div class="card-head"><div class="card-title">📶 Dữ liệu di động</div></div>
       <div class="switch-row">
         <div><div>Chế độ Tiết kiệm 4G</div><div class="small muted">Chỉ tải tin & thời tiết khi bạn chủ động bấm nút ↻</div></div>
-        <label class="switch"><input type="checkbox" id="set-4g" ${s.saveData4G ? 'checked' : ''}><span></span></label>
+        <label class="switch"><input type="checkbox" id="set-4g" aria-label="Bật chế độ Tiết kiệm 4G" ${s.saveData4G ? 'checked' : ''}><span></span></label>
       </div>
     </div>
 
@@ -57,7 +57,7 @@ export function render() {
       <div class="card-head"><div class="card-title">📍 Vị trí & Thời tiết</div><span class="tag mono">${esc(latStr)}, ${esc(lonStr)}</span></div>
       <div class="switch-row">
         <div><div>Dùng GPS trình duyệt (tùy chọn)</div><div class="small muted">Tắt mặc định để bảo vệ vị trí; tọa độ GPS được làm tròn ~1 km</div></div>
-        <label class="switch"><input type="checkbox" id="set-gps" ${s.useGPS ? 'checked' : ''}><span></span></label>
+        <label class="switch"><input type="checkbox" id="set-gps" aria-label="Bật dùng GPS trình duyệt" ${s.useGPS ? 'checked' : ''}><span></span></label>
       </div>
       <div class="row" style="margin-top:10px">
         <label class="field"><span>Tìm địa danh mặc định</span>
@@ -95,7 +95,7 @@ export function render() {
           .map(
             (f) => `
           <div class="feed-row">
-            <label class="switch"><input type="checkbox" data-ftoggle="${esc(f.id)}" ${f.enabled !== false ? 'checked' : ''}><span></span></label>
+            <label class="switch"><input type="checkbox" data-ftoggle="${esc(f.id)}" aria-label="Bật nguồn tin ${esc(f.name)}" ${f.enabled !== false ? 'checked' : ''}><span></span></label>
             <div class="body">
               <div class="name">${esc(f.name)} <span class="tag">${esc(f.group)}</span></div>
               <div class="url">${esc(f.url)}</div>
@@ -114,13 +114,13 @@ export function render() {
         </label>
       </div>
       <div class="row" style="margin-top:6px">
-        <input class="input mono" id="add-furl" placeholder="https://example.com/feed.xml">
+        <input class="input mono" id="add-furl" aria-label="URL nguồn RSS mới" placeholder="https://example.com/feed.xml">
         <button class="btn primary" id="add-fbtn" style="flex:0 0 auto">＋ Thêm</button>
       </div>
       <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border)">
         <div class="switch-row">
           <div><div>Google News RSS (Việt Nam)</div></div>
-          <label class="switch"><input type="checkbox" id="set-gnews" ${s.gnewsEnabled ? 'checked' : ''}><span></span></label>
+          <label class="switch"><input type="checkbox" id="set-gnews" aria-label="Bật Google News RSS Việt Nam" ${s.gnewsEnabled ? 'checked' : ''}><span></span></label>
         </div>
         <label class="field" style="margin-top:6px"><span>Từ khóa Google News (dấu phẩy)</span>
           <input class="input" id="set-gterms" value="${esc((s.gnewsTerms || []).join(', '))}">
@@ -145,7 +145,7 @@ export function render() {
       <p class="hint">Deploy miễn phí tệp <code>cloudflare/worker.js</code> (100.000 lượt/ngày) để mở web từ 4G iPhone vẫn đạt 9/9 nguồn RSS + giọng Cloud Audio.</p>
       <div class="switch-row" style="margin-top:8px;padding-top:8px;border-top:1px solid var(--border)">
         <div><div>Cho phép proxy RSS công cộng dự phòng</div><div class="small muted">Chỉ bật nếu không dùng Worker/server.py (tránh gửi URL RSS qua bên thứ ba)</div></div>
-        <label class="switch"><input type="checkbox" id="set-pubproxy" ${s.allowPublicProxies ? 'checked' : ''}><span></span></label>
+        <label class="switch"><input type="checkbox" id="set-pubproxy" aria-label="Cho phép proxy RSS công cộng dự phòng" ${s.allowPublicProxies ? 'checked' : ''}><span></span></label>
       </div>
     </div>
 
@@ -257,7 +257,7 @@ export function render() {
           <div>Chỉ lưu khóa trong phiên làm việc (Session-only)</div>
           <div class="small muted">Khuyên bật trên máy lạ: khóa chỉ giữ trong RAM/sessionStorage, tự xóa sạch khi đóng trình duyệt</div>
         </div>
-        <label class="switch"><input type="checkbox" id="set-secret-session" ${getSecretStorageMode() === 'session' ? 'checked' : ''}><span></span></label>
+        <label class="switch"><input type="checkbox" id="set-secret-session" aria-label="Chỉ lưu khóa API trong phiên làm việc" ${getSecretStorageMode() === 'session' ? 'checked' : ''}><span></span></label>
       </div>
       <div class="btn-row" style="margin-top:8px">
         <button class="btn sm danger" id="btn-clear-secrets">🗑 Xóa toàn bộ API Key &amp; Mã đồng bộ</button>

@@ -1,5 +1,5 @@
-// sw.js — Service Worker: Network-First chỉ cache danh sách trắng App Shell (ASSETS), fallback an toàn khi offline
-const CACHE_NAME = 'mmh-shell-v27';
+// sw.js — Service Worker MechaHub v2.0.0: Cache versioning, safe update lifecycle (không reload đột ngột), recovery
+const CACHE_NAME = 'mechahub-shell-v2.0.0';
 const ASSETS = [
   './',
   './index.html',
@@ -15,6 +15,14 @@ const ASSETS = [
   './js/notes.js',
   './js/settings.js',
   './js/tools.js',
+  './js/core/db.js',
+  './js/core/repositories.js',
+  './js/core/migration.js',
+  './js/core/sync-engine.js',
+  './js/core/backup.js',
+  './js/core/secrets.js',
+  './js/core/search.js',
+  './js/modules/dashboard.js',
   './js/data/sparks.js',
   './js/data/pinouts.js',
   './js/data/parts.js',
@@ -28,11 +36,12 @@ const ASSET_PATHS = new Set(ASSETS.map((a) => new URL(a, self.location.href).pat
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches
-      .open(CACHE_NAME)
-      .then((cache) => cache.addAll(ASSETS))
-      .then(() => self.skipWaiting()),
+    caches.open(CACHE_NAME).then((cache) =>
+      // Tải từng asset an toàn để 1 file thiếu không làm hỏng toàn bộ cài đặt offline
+      Promise.allSettled(ASSETS.map((url) => cache.add(url))),
+    ),
   );
+  // Không tự skipWaiting() khi đã có phiên bản cũ đang chạy -> chờ người dùng xác nhận qua banner cập nhật an toàn
 });
 
 self.addEventListener('activate', (event) => {
@@ -46,14 +55,30 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+self.addEventListener('message', (event) => {
+  const msg = event.data;
+  if (!msg || typeof msg !== 'object') return;
+  if (msg.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  } else if (msg.type === 'CLEAR_CACHE') {
+    event.waitUntil(
+      caches.keys().then((keys) => Promise.all(keys.map((k) => caches.delete(k)))),
+    );
+  }
+});
+
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
 
-  // Chỉ xử lý tài nguyên nằm trong danh sách trắng App Shell cùng origin; bỏ qua /api/* và các đường dẫn lạ
+  // Chỉ xử lý tài nguyên nằm trong danh sách trắng App Shell hoặc module JS/CSS cùng origin; bỏ qua /api/*
   if (url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
-  if (!ASSET_PATHS.has(url.pathname)) return;
+  const isModuleAsset =
+    ASSET_PATHS.has(url.pathname) ||
+    url.pathname.startsWith('/js/calculators/') ||
+    url.pathname.startsWith('/js/modules/');
+  if (!isModuleAsset) return;
 
   const cacheKey = url.pathname;
   event.respondWith(
@@ -61,18 +86,28 @@ self.addEventListener('fetch', (event) => {
       .then((res) => {
         if (res && res.ok && res.type === 'basic') {
           const copy = res.clone();
-          event.waitUntil(caches.open(CACHE_NAME).then((c) => c.put(cacheKey, copy)));
+          event.waitUntil(
+            caches
+              .open(CACHE_NAME)
+              .then((c) => c.put(cacheKey, copy))
+              .catch(() => {}),
+          );
         }
         return res;
       })
       .catch(async () => {
-        const hit = await caches.match(cacheKey);
-        if (hit) return hit;
-        if (req.mode === 'navigate') {
-          const fallback = await caches.match('./index.html');
-          if (fallback) return fallback;
+        try {
+          const hit = await caches.match(cacheKey);
+          if (hit) return hit;
+          if (req.mode === 'navigate') {
+            const fallback = await caches.match('./index.html');
+            if (fallback) return fallback;
+          }
+        } catch (_) {
+          // Recovery khi cache lỗi
+          await caches.delete(CACHE_NAME).catch(() => {});
         }
-        return new Response('Offline', {
+        return new Response('MechaHub đang ở chế độ ngoại tuyến. Tài nguyên này chưa có trong bộ nhớ đệm.', {
           status: 503,
           headers: { 'Content-Type': 'text/plain; charset=utf-8' },
         });

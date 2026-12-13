@@ -5,9 +5,9 @@
 
 ## 1. Trạng thái tổng quan
 
-- **Phiên bản hiện tại:** `2.0.0-alpha.1` (đang triển khai `2.0.0`)
-- **Phase đang thực hiện:** `Phase 2 — Professional UX/UI & PWA`
-- **Phase đã hoàn thành:** `Phase 0 — Project Audit & Baseline`, `Phase 1 — Stability, Database & Security`
+- **Phiên bản hiện tại:** `2.0.0-alpha.2` (đang triển khai `2.0.0`)
+- **Phase đang thực hiện:** `Phase 3 — Engineering Tools Pro`
+- **Phase đã hoàn thành:** `Phase 0 — Project Audit & Baseline`, `Phase 1 — Stability, Database & Security`, `Phase 2 — Professional UX/UI & PWA`
 - **Git commit gần nhất:** `f0727df` (`feat(tts): multi-provider fast human TTS, remove preview & verbose clutter (v27)`)
 - **Trạng thái Git working tree được bảo toàn:** `.gitignore` có thay đổi chưa commit của người dùng (bỏ qua `/Web-Development-Toolkit/`, `/Web-Development-Toolkit.zip`, `/toolkit-sandbox/`); tệp `web-bantin-chatgpt.zip` untracked — giữ nguyên, không xóa và không stage.
 
@@ -60,13 +60,14 @@
 
 ## 6. Lỗi đã sửa / chưa sửa
 
-- **Đã sửa (Phase 1):** `ISS-001` → `ISS-012`, `ISS-014` (13 lỗi Critical/High/Medium đã được khắc phục kèm regression tests).
-- **Còn lại (Phase 2–4):** `ISS-013` (Desktop 720px), `ISS-015` (tách file nguyên khối), `ISS-016` (lời chào trung lập), `ISS-017` (mở rộng công thức), `ISS-018` (SW update UX), `ISS-019`, `ISS-020`, `ISS-021`. Xem `docs/KNOWN_ISSUES.md`.
+- **Đã sửa (Phase 1 & 2):** `ISS-001` → `ISS-014`, `ISS-016`, `ISS-018`, `ISS-019` (17 lỗi đã khắc phục kèm regression & E2E tests).
+- **Còn lại (Phase 3–4):** `ISS-015` (tách file nguyên khối), `ISS-017` (mở rộng công thức Phase 3), `ISS-020` (`gnewsTerms`), `ISS-021` (tài liệu Durable Objects). Xem `docs/KNOWN_ISSUES.md`.
 
 ## 7. File đã thay đổi trong phiên
 
 - Phase 0: `AGENTS.md`, `PROJECT_STATE.md`, `docs/SKILL_INVENTORY.md`, `docs/KNOWN_ISSUES.md`, `docs/ARCHITECTURE.md`, `docs/ROADMAP.md`.
-- Phase 1: `js/core/db.js`, `js/core/repositories.js`, `js/core/migration.js`, `js/core/sync-engine.js`, `js/core/backup.js`, `js/core/secrets.js`, `js/storage.js`, `js/notes.js`, `js/settings.js`, `js/tts.js`, `js/tools.js`, `js/app.js`, `server.py`, `cloudflare/worker.js`, `eslint.config.mjs`, `tests/unit/phase1-storage-sync.test.mjs`, `tests/unit/security.test.mjs`, `tests/e2e/smoke.spec.mjs`, `tests/e2e/security.spec.mjs`.
+- Phase 1: `js/core/{db,repositories,migration,sync-engine,backup,secrets}.js`, `js/{storage,notes,settings,tts,tools,app}.js`, `server.py`, `cloudflare/worker.js`, `eslint.config.mjs`, `tests/unit/phase1-storage-sync.test.mjs`, `tests/unit/security.test.mjs`, `tests/e2e/{smoke,security}.spec.mjs`.
+- Phase 2: `index.html`, `css/styles.css`, `manifest.json`, `sw.js`, `js/utils.js`, `js/core/search.js`, `js/modules/dashboard.js`, `js/app.js`, `tests/unit/phase2-ux-search.test.mjs`, `tests/e2e/smoke.spec.mjs`.
 
 ## 8. Lệnh build, test và chạy WEB
 

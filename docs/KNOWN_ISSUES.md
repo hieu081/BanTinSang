@@ -52,4 +52,8 @@ Tất cả 13/13 vấn đề đã được kiểm chứng trực tiếp trên m�
 | `ISS-010` | **FIXED (Phase 1)** | Chuyển lưu trữ sync của `server.py` sang SQLite3 (`.data/mechahub_sync.db`, WAL mode, optimistic `expectedRevision` -> `409`). Kiểm thử thực tế qua restart tiến trình thành công. |
 | `ISS-011` | **FIXED (Phase 1)** | `calcBattery` và `calcBatteryPack` cưỡng bức `Number.isInteger()` (số cell nguyên dương) và kiểm tra `Number.isFinite`. |
 | `ISS-012` | **FIXED (Phase 1)** | `calcVoltageDrop` phát hiện `vDrop >= vSrc` (`severity: 'impossible'`), sụt áp > 5%/10%, mật độ dòng > 6/10 A/mm² kèm giả thiết IEC 60228. |
+| `ISS-013` | **FIXED (Phase 2)** | Gỡ bỏ giới hạn `max-width: 720px` trên Desktop; triển khai bố cục Engineering Workspace (Topbar + Collapsible Sidebar + Full-width Responsive Grid tới 1480px) và Bottom Nav mobile gọn từ 320px. |
 | `ISS-014` | **FIXED (Phase 1)** | Xây dựng `js/core/db.js` (IndexedDB `MechaHubDB` v1), `js/core/repositories.js`, `js/core/migration.js` (migration 8 bước idempotent kiểm thử tới 10.000 bản ghi), `js/core/backup.js` (SHA-256 checksum, preview, rollback). |
+| `ISS-016` | **FIXED (Phase 2)** | Loại bỏ tên cá nhân hardcode trong lời chào và AI prompt (`js/app.js`). |
+| `ISS-018` | **FIXED (Phase 2)** | Nâng cấp `sw.js` (`mechahub-shell-v2.0.0`) và `js/app.js`: không gọi `skipWaiting()` tự động khi cập nhật và không reload trên `clients.claim()` lần đầu; chỉ tải lại khi người dùng bấm banner cập nhật an toàn. |
+| `ISS-019` | **FIXED (Phase 2)** | Sửa `aria-label` tìm kiếm Spark dùng động `${SPARKS.length}` thẻ. |
