@@ -69,7 +69,9 @@ export function getPinnedTools() {
 export function togglePinTool(tool) {
   const cur = getPinnedTools();
   const exists = cur.some((t) => t.id === tool.id);
-  const next = exists ? cur.filter((t) => t.id !== tool.id) : [{ id: tool.id, name: tool.name, category: tool.category || '' }, ...cur].slice(0, 12);
+  const next = exists
+    ? cur.filter((t) => t.id !== tool.id)
+    : [{ id: tool.id, name: tool.name, category: tool.category || '' }, ...cur].slice(0, 12);
   store.set(PINNED_TOOLS_KEY, next);
   renderDynamicWidgets();
   return !exists;
@@ -140,7 +142,9 @@ export async function renderDynamicWidgets() {
 
     const prjEl = $('#widget-projects-body');
     if (prjEl) {
-      const active = projects.filter((p) => p.status !== 'archived' && p.status !== 'completed').slice(0, 4);
+      const active = projects
+        .filter((p) => p.status !== 'archived' && p.status !== 'completed')
+        .slice(0, 4);
       prjEl.innerHTML = active.length
         ? `<ul class="list">${active
             .map(

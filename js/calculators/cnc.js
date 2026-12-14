@@ -8,15 +8,35 @@ export function calcCncMachining({
   flutes = 4,
   chipLoadMm = 0.05,
 }) {
-  if (!Number.isFinite(diameterMm) || diameterMm <= 0 || !Number.isInteger(flutes) || flutes < 1 || !Number.isFinite(chipLoadMm) || chipLoadMm <= 0) {
-    return { error: 'Đường kính dao D (> 0 mm), số me cắt z (nguyên dương) và chipload f_z (> 0) phải hợp lệ.' };
+  if (
+    !Number.isFinite(diameterMm) ||
+    diameterMm <= 0 ||
+    !Number.isInteger(flutes) ||
+    flutes < 1 ||
+    !Number.isFinite(chipLoadMm) ||
+    chipLoadMm <= 0
+  ) {
+    return {
+      error:
+        'Đường kính dao D (> 0 mm), số me cắt z (nguyên dương) và chipload f_z (> 0) phải hợp lệ.',
+    };
   }
   let rpm;
   let vc;
-  if (spindleRpm !== null && spindleRpm !== '' && Number.isFinite(Number(spindleRpm)) && Number(spindleRpm) > 0) {
+  if (
+    spindleRpm !== null &&
+    spindleRpm !== '' &&
+    Number.isFinite(Number(spindleRpm)) &&
+    Number(spindleRpm) > 0
+  ) {
     rpm = Number(spindleRpm);
     vc = (Math.PI * diameterMm * rpm) / 1000;
-  } else if (cuttingSpeedMMin !== null && cuttingSpeedMMin !== '' && Number.isFinite(Number(cuttingSpeedMMin)) && Number(cuttingSpeedMMin) > 0) {
+  } else if (
+    cuttingSpeedMMin !== null &&
+    cuttingSpeedMMin !== '' &&
+    Number.isFinite(Number(cuttingSpeedMMin)) &&
+    Number(cuttingSpeedMMin) > 0
+  ) {
     vc = Number(cuttingSpeedMMin);
     rpm = (1000 * vc) / (Math.PI * diameterMm);
   } else {
@@ -29,7 +49,9 @@ export function calcCncMachining({
     'Chỉ mang tính tính toán tham khảo chế độ cắt. KHÔNG chạy chương trình CNC thực tế khi chưa kiểm tra giới hạn RPM trục chính, độ cứng vững gá kẹp, WCS (G54) và mô phỏng va chạm!',
   ];
   if (rpm > 24000) {
-    warnings.push(`Tốc độ ${Math.round(rpm)} RPM vượt 24.000 RPM — kiểm tra giới hạn spindle thực tế của máy.`);
+    warnings.push(
+      `Tốc độ ${Math.round(rpm)} RPM vượt 24.000 RPM — kiểm tra giới hạn spindle thực tế của máy.`,
+    );
   }
   return {
     diameterMm,
@@ -45,13 +67,20 @@ export function calcCncMachining({
       `Lượng chạy dao F = n · z · f_z = ${rpm.toFixed(0)} × ${flutes} × ${chipLoadMm} = ${feedRateMmMin.toFixed(1)} mm/phút`,
       `Bước tiến vòng f_n = z · f_z = ${feedPerRevMm.toFixed(3)} mm/vòng`,
     ],
-    assumption: 'Gia công phay thông thường (milling); cần giảm tốc độ cắt & chạy dao khi phay rãnh sâu hoặc vật liệu cứng.',
+    assumption:
+      'Gia công phay thông thường (milling); cần giảm tốc độ cắt & chạy dao khi phay rãnh sâu hoặc vật liệu cứng.',
     reference: "Machinery's Handbook (31st Ed.); Sandvik Coromant Machining Formulas",
   };
 }
 
 /** 2. Tỷ số truyền Bánh răng / Pulley / Mô-men cơ bản */
-export function calcMechRatio({ driverSize, drivenSize, inputRpm = 1000, inputTorqueNm = 1, efficiencyPct = 95 }) {
+export function calcMechRatio({
+  driverSize,
+  drivenSize,
+  inputRpm = 1000,
+  inputTorqueNm = 1,
+  efficiencyPct = 95,
+}) {
   if (
     !Number.isFinite(driverSize) ||
     !Number.isFinite(drivenSize) ||
@@ -65,7 +94,9 @@ export function calcMechRatio({ driverSize, drivenSize, inputRpm = 1000, inputTo
     efficiencyPct <= 0 ||
     efficiencyPct > 100
   ) {
-    return { error: 'Kích thước/số răng bánh chủ động & bị động phải > 0; hiệu suất trong (0, 100]%.' };
+    return {
+      error: 'Kích thước/số răng bánh chủ động & bị động phải > 0; hiệu suất trong (0, 100]%.',
+    };
   }
   const ratio = drivenSize / driverSize;
   const outputRpm = inputRpm / ratio;
@@ -96,7 +127,14 @@ export function convertMechUnit(val, group, unit) {
     return { N: n, kgf: n / 9.80665, lbf: n / 4.4482216 };
   }
   if (group === 'pressure') {
-    const bar = unit === 'mpa' ? val * 10 : unit === 'psi' ? val * 0.06894757 : unit === 'kpa' ? val / 100 : val;
+    const bar =
+      unit === 'mpa'
+        ? val * 10
+        : unit === 'psi'
+          ? val * 0.06894757
+          : unit === 'kpa'
+            ? val / 100
+            : val;
     return { bar, kpa: bar * 100, mpa: bar / 10, psi: bar / 0.06894757 };
   }
   return { error: 'Nhóm đơn vị không hợp lệ.' };
@@ -104,16 +142,44 @@ export function convertMechUnit(val, group, unit) {
 
 export const GCODE_REFERENCE = [
   { code: 'G00', group: 'Di chuyển', desc: 'Chạy dao nhanh không cắt (Rapid positioning)' },
-  { code: 'G01', group: 'Di chuyển', desc: 'Nội suy đường thẳng theo tốc độ F (Linear interpolation)' },
-  { code: 'G02 / G03', group: 'Di chuyển', desc: 'Nội suy cung tròn cùng chiều kim đồng hồ (CW) / ngược chiều (CCW)' },
-  { code: 'G04', group: 'Trễ', desc: 'Dừng tạm thời (Dwell, P tính theo ms hoặc s tùy hệ điều khiển)' },
+  {
+    code: 'G01',
+    group: 'Di chuyển',
+    desc: 'Nội suy đường thẳng theo tốc độ F (Linear interpolation)',
+  },
+  {
+    code: 'G02 / G03',
+    group: 'Di chuyển',
+    desc: 'Nội suy cung tròn cùng chiều kim đồng hồ (CW) / ngược chiều (CCW)',
+  },
+  {
+    code: 'G04',
+    group: 'Trễ',
+    desc: 'Dừng tạm thời (Dwell, P tính theo ms hoặc s tùy hệ điều khiển)',
+  },
   { code: 'G17 / G18 / G19', group: 'Mặt phẳng', desc: 'Chọn mặt phẳng nội suy XY / XZ / YZ' },
   { code: 'G20 / G21', group: 'Đơn vị', desc: 'Chọn hệ đơn vị Inch (G20) / Milimét (G21)' },
   { code: 'G28', group: 'Home', desc: 'Về gốc máy (Machine Home) qua điểm trung gian' },
-  { code: 'G54 – G59', group: 'Tọa độ', desc: 'Chọn hệ tọa độ phôi (Work Coordinate System — WCS)' },
-  { code: 'G90 / G91', group: 'Chế độ', desc: 'Tọa độ tuyệt đối (Absolute) / tương đối tăng dần (Incremental)' },
-  { code: 'M00 / M01', group: 'Chương trình', desc: 'Dừng chương trình vô điều kiện / dừng tùy chọn' },
-  { code: 'M03 / M04 / M05', group: 'Trục chính', desc: 'Quay trục chính thuận (CW) / nghịch (CCW) / Dừng trục chính' },
+  {
+    code: 'G54 – G59',
+    group: 'Tọa độ',
+    desc: 'Chọn hệ tọa độ phôi (Work Coordinate System — WCS)',
+  },
+  {
+    code: 'G90 / G91',
+    group: 'Chế độ',
+    desc: 'Tọa độ tuyệt đối (Absolute) / tương đối tăng dần (Incremental)',
+  },
+  {
+    code: 'M00 / M01',
+    group: 'Chương trình',
+    desc: 'Dừng chương trình vô điều kiện / dừng tùy chọn',
+  },
+  {
+    code: 'M03 / M04 / M05',
+    group: 'Trục chính',
+    desc: 'Quay trục chính thuận (CW) / nghịch (CCW) / Dừng trục chính',
+  },
   { code: 'M06', group: 'Dao', desc: 'Thay dao tự động (Tool Change)' },
   { code: 'M08 / M09', group: 'Tưới nguội', desc: 'Bật / Tắt dung dịch làm mát (Coolant)' },
   { code: 'M30', group: 'Chương trình', desc: 'Kết thúc chương trình và quay về đầu' },

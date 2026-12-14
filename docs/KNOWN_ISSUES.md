@@ -58,3 +58,24 @@ Tất cả 13/13 vấn đề đã được kiểm chứng trực tiếp trên m�
 | `ISS-018` | **FIXED (Phase 2)** | Nâng cấp `sw.js` (`mechahub-shell-v2.0.0`) và `js/app.js`: không gọi `skipWaiting()` tự động khi cập nhật và không reload trên `clients.claim()` lần đầu; chỉ tải lại khi người dùng bấm banner cập nhật an toàn. |
 | `ISS-019` | **FIXED (Phase 2)** | Sửa `aria-label` tìm kiếm Spark dùng động `${SPARKS.length}` thẻ. |
 | `ISS-020` | **FIXED (Phase 4)** | `buildSources()` trong `js/feeds.js` sử dụng `gnewsUrl(s.gnewsTerms)` động theo cấu hình người dùng, đồng thời bổ sung `canonicalizeFeedUrl()` và `dedupeFeedItems()` khử trùng URL theo tham số UTM/fbclid và tiêu đề trùng lặp. |
+| `ISS-015` | **FIXED (Phase 1–4)** | Tách toàn bộ logic nghiệp vụ mới ra các module độc lập: `js/core/` (7 file), `js/calculators/` (9 file thuần offline), `js/modules/` (5 file workspace); chỉ nạp lười theo route. |
+| `ISS-017` | **FIXED (Phase 1 & 3)** | Bổ sung kiểm tra `Number.isFinite`, miền xác định, đơn vị, điều kiện áp dụng, nguồn tham chiếu (`docs/TECHNICAL_REFERENCES.md`) và bộ kiểm chuẩn độc lập cho toàn bộ 25 calculator Pro + các calculator kế thừa. |
+| `ISS-021` | **DOCUMENTED & MITIGATED (Phase 1–4)** | Bổ sung kiểm soát `expectedRevision -> 409 Conflict` trong `cloudflare/worker.js` và ghi rõ lộ trình nâng cấp sang Cloudflare Durable Objects trong `docs/ARCHITECTURE.md` nếu cần strict atomic multi-device ở chế độ công khai. |
+
+## 4. Lỗi phát hiện & khắc phục trong Independent QA (2026-12-14)
+
+| ID | Mức độ | Mô tả | Cách khắc phục & Retest |
+|---|---|---|---|
+| `QA-BUG-01` | High | `server.py` TCP backlog mặc định `5` gây `net::ERR_CONNECTION_REFUSED` khi SW precache 38 file song song với lazy module import trên Windows | Đặt `request_queue_size = 128` trong `server.py`, precache lô 6 file trong `sw.js`, giới hạn 2 worker nền trong `js/feeds.js` → **PASS** |
+| `QA-BUG-02` | High | Độ tương phản `.btn.success` ở Light Mode chỉ đạt `3.44:1` (`< 4.5:1` WCAG AA) | Đặt `[data-theme='light'] .btn.success { color: #ffffff; }` (`5.48:1`) → **PASS (0 axe violations)** |
+| `QA-BUG-03` | Medium | Vùng cuộn Knowledge Base thiếu `tabindex="0"`; `.toast` ẩn thiếu `visibility: hidden` | Thêm `tabindex="0" role="region"` trong `js/modules/knowledge.js` và `visibility: hidden/visible` trong `css/styles.css` → **PASS** |
+| `QA-BUG-04` | High | Thanh điều hướng dưới cùng `.tabbar` ở Mobile 320px vẫn đặt `repeat(4, 1fr)` làm nút "Thêm" rớt xuống dòng 2 | Chuyển thành `repeat(5, minmax(0, 1fr))` + regression test `#tabbar` cao `< 85px` → **PASS** |
+| `QA-BUG-05` | Medium | `.workspace-cols` dùng `1fr` cho phép bảng rộng đẩy nút vượt viewport di động | Đổi thành `minmax(0, 1fr)` + `min-width: 0` → **PASS** |
+| `QA-BUG-06` | Medium | `build.ps1` dùng `Compress-Archive` gặp lỗi `Write-Progress` Win32 `0x5` trong PowerShell headless | Chuyển sang `[System.IO.Compression.ZipFile]::CreateFromDirectory` → **PASS** |
+
+## 5. Vấn đề tồn đọng / Hạng mục UNVERIFIED (Không phải lỗi Critical/High)
+
+- **Chưa kiểm thử trên thiết bị vật lý thật (iOS Safari / Android Chrome):** `UNVERIFIED` (đã kiểm thử giả lập đầy đủ 320×568, 360×800, 390×844, 768×1024 trên Chromium).
+- **Chưa triển khai và kiểm thử trực tiếp trên Cloudflare Production:** `UNVERIFIED` (tuân thủ nguyên tắc không deploy production khi chưa được chủ dự án cho phép).
+- **Mobile Lighthouse trên mạng Slow 4G giả lập đạt `86/100`:** Do kiến trúc Vanilla ES Modules không bundler/minifier và `server.py` cục bộ không bật nén gzip/brotli; Desktop Lighthouse đạt **`99/100`**, Accessibility **`100/100`** cả hai nền tảng.
+

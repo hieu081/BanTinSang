@@ -10,7 +10,10 @@ export const STORE_SCHEMAS = {
   repairs: { keyPath: 'id', indexes: ['updatedAt', 'deletedAt', 'status', 'delivered'] },
   panWiki: { keyPath: 'id', indexes: ['updatedAt', 'deletedAt', 'cat'] },
   calcHistory: { keyPath: 'id', indexes: ['updatedAt', 'deletedAt', 'calcId', 'projectId'] },
-  knowledgeProgress: { keyPath: 'id', indexes: ['updatedAt', 'deletedAt', 'mastered', 'bookmarked'] },
+  knowledgeProgress: {
+    keyPath: 'id',
+    indexes: ['updatedAt', 'deletedAt', 'mastered', 'bookmarked'],
+  },
   newsCache: { keyPath: 'id', indexes: ['updatedAt', 'group'] },
   attachments: { keyPath: 'id', indexes: ['updatedAt', 'deletedAt', 'entityId'] },
   syncMeta: { keyPath: 'key', indexes: [] },
@@ -266,7 +269,9 @@ export class IndexedDBAdapter {
       tx.oncomplete = () => resolve(key);
       tx.onabort = () => {
         const err = tx.error;
-        reject(isQuotaError(err) ? new StorageQuotaError() : err || new Error('Ghi dữ liệu bị hủy'));
+        reject(
+          isQuotaError(err) ? new StorageQuotaError() : err || new Error('Ghi dữ liệu bị hủy'),
+        );
       };
       tx.onerror = () => {
         const err = tx.error;
@@ -296,7 +301,9 @@ export class IndexedDBAdapter {
       };
       tx.onerror = () => {
         const err = tx.error;
-        reject(isQuotaError(err) ? new StorageQuotaError() : err || new Error('Lỗi ghi batch IndexedDB'));
+        reject(
+          isQuotaError(err) ? new StorageQuotaError() : err || new Error('Lỗi ghi batch IndexedDB'),
+        );
       };
       try {
         for (const rec of records) os.put(rec);
@@ -338,7 +345,9 @@ export class IndexedDBAdapter {
       tx.oncomplete = () => resolve();
       tx.onabort = () => {
         const err = tx.error;
-        reject(isQuotaError(err) ? new StorageQuotaError() : err || new Error('Transaction bị hủy'));
+        reject(
+          isQuotaError(err) ? new StorageQuotaError() : err || new Error('Transaction bị hủy'),
+        );
       };
       tx.onerror = () => {
         const err = tx.error;
@@ -346,7 +355,8 @@ export class IndexedDBAdapter {
       };
     });
     const txApi = {
-      get: (s, k) => reqToPromise(tx.objectStore(s).get(k)).then((r) => (r === undefined ? null : r)),
+      get: (s, k) =>
+        reqToPromise(tx.objectStore(s).get(k)).then((r) => (r === undefined ? null : r)),
       getAll: (s) => reqToPromise(tx.objectStore(s).getAll()).then((r) => r || []),
       put: (s, rec) => reqToPromise(tx.objectStore(s).put(rec)),
       putMany: (s, recs) => {
@@ -409,7 +419,9 @@ export function hasIndexedDB() {
 
 export function getDB() {
   if (!activeDb) {
-    activeDb = hasIndexedDB() ? new IndexedDBAdapter(DB_NAME, DB_VERSION) : new MemoryDatabase(DB_NAME);
+    activeDb = hasIndexedDB()
+      ? new IndexedDBAdapter(DB_NAME, DB_VERSION)
+      : new MemoryDatabase(DB_NAME);
   }
   return activeDb;
 }

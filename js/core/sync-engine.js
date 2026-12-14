@@ -86,7 +86,11 @@ export async function deriveSyncKeys(secret) {
   return { authToken, encKey };
 }
 
-export async function encryptSyncPayload(snapshot, secretOrKey, { rev = 1, deviceId = getDeviceId() } = {}) {
+export async function encryptSyncPayload(
+  snapshot,
+  secretOrKey,
+  { rev = 1, deviceId = getDeviceId() } = {},
+) {
   const c = getSubtleCrypto();
   const encKey =
     typeof secretOrKey === 'string' ? (await deriveSyncKeys(secretOrKey)).encKey : secretOrKey;
@@ -165,7 +169,11 @@ function contentFingerprint(rec) {
  *      ghi nhận một đối tượng `conflict` (không âm thầm vứt bỏ), đồng thời chọn winner xác định:
  *      ưu tiên `revision` cao hơn -> nếu bằng nhau ưu tiên `updatedAt` mới hơn -> nếu bằng nhau ưu tiên tombstone (`deletedAt != null`) -> tie-break theo `deviceId` (thứ tự từ điển, hoàn toàn xác định trên mọi thiết bị).
  */
-export function mergeRecordLists(localList = [], remoteList = [], { storeName = 'notes', now = Date.now() } = {}) {
+export function mergeRecordLists(
+  localList = [],
+  remoteList = [],
+  { storeName = 'notes', now = Date.now() } = {},
+) {
   const localMap = new Map();
   const remoteMap = new Map();
   for (const raw of Array.isArray(localList) ? localList : []) {
@@ -243,7 +251,9 @@ export function mergeRecordLists(localList = [], remoteList = [], { storeName = 
     merged.push(winner);
   }
 
-  merged.sort((a, b) => Number(b.updatedAt || b.createdAt || 0) - Number(a.updatedAt || a.createdAt || 0));
+  merged.sort(
+    (a, b) => Number(b.updatedAt || b.createdAt || 0) - Number(a.updatedAt || a.createdAt || 0),
+  );
   return { merged, conflicts };
 }
 
@@ -254,8 +264,7 @@ export function mergeFullSnapshots(localData = {}, remoteData = {}, { now = Date
 
   for (const storeName of SYNCABLE_STORES) {
     // Tương thích ngược tên key v1: labLog -> notes, pans -> panWiki
-    const legacyKey =
-      storeName === 'notes' ? 'labLog' : storeName === 'panWiki' ? 'pans' : null;
+    const legacyKey = storeName === 'notes' ? 'labLog' : storeName === 'panWiki' ? 'pans' : null;
     const localList = Array.isArray(localData[storeName])
       ? localData[storeName]
       : legacyKey && Array.isArray(localData[legacyKey])
@@ -395,7 +404,11 @@ export async function resolveSyncConflict(conflictId, choice = 'local', db = get
 }
 
 /** Dọn tombstone đã cũ hơn retentionMs trên toàn bộ các store */
-export async function gcTombstones(db = getDB(), retentionMs = TOMBSTONE_RETENTION_MS, now = Date.now()) {
+export async function gcTombstones(
+  db = getDB(),
+  retentionMs = TOMBSTONE_RETENTION_MS,
+  now = Date.now(),
+) {
   let totalPurged = 0;
   for (const s of SYNCABLE_STORES) {
     const all = await db.getAll(s);

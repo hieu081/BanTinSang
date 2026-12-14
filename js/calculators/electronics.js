@@ -46,7 +46,9 @@ export function calcCapacitance({ values, voltageV = 0, freqHz = 0 }) {
   const xcParOhm = freqHz > 0 ? 1 / (2 * Math.PI * freqHz * cParF) : null;
   const warnings = [];
   if (voltageV >= 50 && energyJ >= 0.5) {
-    warnings.push(`CẢNH BÁO AN TOÀN: Tụ tích năng lượng ${energyJ.toFixed(2)} J ở ${voltageV}V — bắt buộc xả tụ qua điện trở công suất trước khi đo/sửa!`);
+    warnings.push(
+      `CẢNH BÁO AN TOÀN: Tụ tích năng lượng ${energyJ.toFixed(2)} J ở ${voltageV}V — bắt buộc xả tụ qua điện trở công suất trước khi đo/sửa!`,
+    );
   }
   return {
     cParallelUf,
@@ -59,7 +61,9 @@ export function calcCapacitance({ values, voltageV = 0, freqHz = 0 }) {
       `Song song: C_p = ΣC_i = ${cParallelUf.toPrecision(5)} µF`,
       `Nối tiếp: C_s = 1 / Σ(1/C_i) = ${cSeriesUf.toPrecision(5)} µF`,
       voltageV > 0 ? `Năng lượng (mắc song song): E = ½·C·V² = ${energyJ.toPrecision(4)} J` : null,
-      xcParOhm !== null ? `Dung kháng tại ${freqHz} Hz: X_C = 1/(2πfC) = ${xcParOhm.toPrecision(4)} Ω` : null,
+      xcParOhm !== null
+        ? `Dung kháng tại ${freqHz} Hz: X_C = 1/(2πfC) = ${xcParOhm.toPrecision(4)} Ω`
+        : null,
     ].filter(Boolean),
     assumption: 'Tụ điện lý tưởng (bỏ qua ESR, ESL và dòng rò).',
     reference: 'Horowitz & Hill, The Art of Electronics, Ch. 1',
@@ -160,7 +164,9 @@ export function calcBatteryRuntime({ capacityMah, loadMa, efficiencyPct = 85, do
   const cRate = loadMa / capacityMah;
   const warnings = [];
   if (cRate > 2) {
-    warnings.push(`Dòng xả tương đương ${cRate.toFixed(2)}C (> 2C): dung lượng khả dụng thực tế giảm mạnh do hiệu ứng Peukert & sụt áp nội trở.`);
+    warnings.push(
+      `Dòng xả tương đương ${cRate.toFixed(2)}C (> 2C): dung lượng khả dụng thực tế giảm mạnh do hiệu ứng Peukert & sụt áp nội trở.`,
+    );
   }
   return {
     usableMah,
@@ -173,7 +179,8 @@ export function calcBatteryRuntime({ capacityMah, loadMa, efficiencyPct = 85, do
       `Thời gian chạy ≈ ${usableMah.toFixed(1)} / ${loadMa} = ${hours.toFixed(2)} giờ (${Math.round(hours * 60)} phút)`,
       `Tốc độ xả: ${cRate.toFixed(3)} C`,
     ],
-    assumption: 'Tải dòng trung bình không đổi ở 25°C; tính đến độ sâu xả an toàn (DoD) và hiệu suất mạch nguồn (DC-DC).',
+    assumption:
+      'Tải dòng trung bình không đổi ở 25°C; tính đến độ sâu xả an toàn (DoD) và hiệu suất mạch nguồn (DC-DC).',
     reference: 'IEC 62133; TI Application Note SLVA494',
   };
 }
@@ -205,7 +212,9 @@ export function calcAdcDac({ bits = 12, vRef = 3.3, rawCode = null, vInput = nul
   if (vInput !== null && vInput !== '' && Number.isFinite(Number(vInput))) {
     const vi = Number(vInput);
     if (vi < 0 || vi > vRef) {
-      warnings.push(`Điện áp đầu vào ${vi}V nằm ngoài dải [0, ${vRef}V] — nguy cơ bão hòa hoặc hỏng chân MCU!`);
+      warnings.push(
+        `Điện áp đầu vào ${vi}V nằm ngoài dải [0, ${vRef}V] — nguy cơ bão hòa hoặc hỏng chân MCU!`,
+      );
     }
     codeOut = Math.round(Math.max(0, Math.min(vRef, vi)) / lsbEndpointV);
   }
@@ -224,7 +233,9 @@ export function calcAdcDac({ bits = 12, vRef = 3.3, rawCode = null, vInput = nul
       `V_LSB (endpoint V_ref/(2^N-1)) = ${(lsbEndpointV * 1000).toFixed(4)} mV`,
       `SNR lý tưởng (SQNR) = 6.02·N + 1.76 = ${(6.02 * bits + 1.76).toFixed(2)} dB`,
       vOut !== null ? `Điện áp ứng với mã ${rawCode}: ${vOut.toFixed(4)} V` : null,
-      codeOut !== null ? `Mã số ứng với ${vInput} V: ${codeOut} (0x${codeOut.toString(16).toUpperCase()})` : null,
+      codeOut !== null
+        ? `Mã số ứng với ${vInput} V: ${codeOut} (0x${codeOut.toString(16).toUpperCase()})`
+        : null,
     ].filter(Boolean),
     assumption: `${mode.toUpperCase()} đơn cực lý tưởng [0, V_ref], bỏ qua offset, gain error, INL/DNL và nhiễu nhiệt.`,
     reference: 'Analog Devices MT-001; ST AN2834 (STM32 ADC accuracy)',
@@ -319,7 +330,8 @@ export function calcPowerConverter({
         `Điện cảm tối thiểu L = (V_in - V_out)·D / (f_sw·ΔI_L) = ${(lH * 1e6).toFixed(2)} µH`,
         `Dòng đỉnh cuộn cảm I_peak = I_out + ΔI_L/2 = ${iPeak.toFixed(3)} A`,
       ],
-      assumption: 'Buck converter hoạt động ở chế độ CCM, bỏ qua điện áp rơi diode/MOSFET chi tiết.',
+      assumption:
+        'Buck converter hoạt động ở chế độ CCM, bỏ qua điện áp rơi diode/MOSFET chi tiết.',
       reference: 'Texas Instruments SLVA477B (Basic Calculation of a Buck Converter Power Stage)',
     };
   }
@@ -328,7 +340,9 @@ export function calcPowerConverter({
   if (vOut <= vIn) return { error: 'Mạch Boost tăng áp yêu cầu V_out > V_in.' };
   const duty = 1 - (vIn * eta) / vOut;
   if (duty <= 0 || duty >= 0.92) {
-    warnings.push('Duty cycle > 85–90% trên mạch Boost gây tổn hao rất cao và dễ mất ổn định — cân nhắc topology Flyback/SEPIC.');
+    warnings.push(
+      'Duty cycle > 85–90% trên mạch Boost gây tổn hao rất cao và dễ mất ổn định — cân nhắc topology Flyback/SEPIC.',
+    );
   }
   const iInAvg = (vOut * iOutA) / (vIn * eta);
   const dIl = iInAvg * (ripplePct / 100);
@@ -372,7 +386,9 @@ export function calcTransformer({ v1, v2, i2 = 0, z2 = 0 }) {
     z1Reflected,
     steps: [
       `Tỷ số vòng dây a = N1/N2 = V1/V2 = ${turnsRatio.toPrecision(4)}`,
-      i2 > 0 ? `Dòng sơ cấp I1 = I2 / a = ${i1.toPrecision(4)} A (S = ${powerVA.toFixed(1)} VA)` : null,
+      i2 > 0
+        ? `Dòng sơ cấp I1 = I2 / a = ${i1.toPrecision(4)} A (S = ${powerVA.toFixed(1)} VA)`
+        : null,
       z2 > 0 ? `Trở kháng quy đổi về sơ cấp Z1 = a² · Z2 = ${z1Reflected.toPrecision(4)} Ω` : null,
     ].filter(Boolean),
     assumption: 'Biến áp lý tưởng (bỏ qua dòng từ hóa, tổn hao đồng và lõi thép).',

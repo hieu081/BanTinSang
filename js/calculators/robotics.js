@@ -4,7 +4,7 @@ const DEG2RAD = Math.PI / 180;
 const RAD2DEG = 180 / Math.PI;
 
 export function wrapDeg180(deg) {
-  let a = ((deg + 180) % 360 + 360) % 360 - 180;
+  let a = ((((deg + 180) % 360) + 360) % 360) - 180;
   if (a === -180) a = 180;
   return a;
 }
@@ -76,9 +76,12 @@ export function scaraFK({
 
   // Kiểm tra giới hạn khớp
   const limitViolations = [];
-  if (j1Deg < j1Min || j1Deg > j1Max) limitViolations.push(`J1 (${j1Deg.toFixed(1)}°) vượt giới hạn [${j1Min}°, ${j1Max}°]`);
-  if (j2Deg < j2Min || j2Deg > j2Max) limitViolations.push(`J2 (${j2Deg.toFixed(1)}°) vượt giới hạn [${j2Min}°, ${j2Max}°]`);
-  if (j3Mm < j3Min || j3Mm > j3Max) limitViolations.push(`J3 (${j3Mm.toFixed(1)} mm) vượt hành trình [${j3Min}, ${j3Max}] mm`);
+  if (j1Deg < j1Min || j1Deg > j1Max)
+    limitViolations.push(`J1 (${j1Deg.toFixed(1)}°) vượt giới hạn [${j1Min}°, ${j1Max}°]`);
+  if (j2Deg < j2Min || j2Deg > j2Max)
+    limitViolations.push(`J2 (${j2Deg.toFixed(1)}°) vượt giới hạn [${j2Min}°, ${j2Max}°]`);
+  if (j3Mm < j3Min || j3Mm > j3Max)
+    limitViolations.push(`J3 (${j3Mm.toFixed(1)} mm) vượt hành trình [${j3Min}, ${j3Max}] mm`);
 
   const warnings = [...limitViolations];
   if (isSingular) {
@@ -118,7 +121,8 @@ export function scaraFK({
       `det(J) = L1·L2·sin(θ2) = ${detJ.toFixed(2)} mm² (${isSingular ? 'KỲ DỊ!' : 'Bình thường'})`,
     ],
     assumption: 'Robot phẳng 2R / SCARA 4 bậc tự do chuẩn (Z vuông góc mặt phẳng XY).',
-    reference: 'John J. Craig, Introduction to Robotics (4th Ed.); Spong, Robot Modeling and Control',
+    reference:
+      'John J. Craig, Introduction to Robotics (4th Ed.); Spong, Robot Modeling and Control',
   };
 }
 
@@ -196,9 +200,12 @@ export function scaraIK({
     const j3Mm = d3 * (z - (Number(z0Mm) || 0));
 
     const limitViolations = [];
-    if (j1Deg < j1Min || j1Deg > j1Max) limitViolations.push(`J1=${j1Deg.toFixed(1)}° ngoài [${j1Min}°, ${j1Max}°]`);
-    if (j2Deg < j2Min || j2Deg > j2Max) limitViolations.push(`J2=${j2Deg.toFixed(1)}° ngoài [${j2Min}°, ${j2Max}°]`);
-    if (j3Mm < j3Min || j3Mm > j3Max) limitViolations.push(`J3=${j3Mm.toFixed(1)} mm ngoài [${j3Min}, ${j3Max}]`);
+    if (j1Deg < j1Min || j1Deg > j1Max)
+      limitViolations.push(`J1=${j1Deg.toFixed(1)}° ngoài [${j1Min}°, ${j1Max}°]`);
+    if (j2Deg < j2Min || j2Deg > j2Max)
+      limitViolations.push(`J2=${j2Deg.toFixed(1)}° ngoài [${j2Min}°, ${j2Max}°]`);
+    if (j3Mm < j3Min || j3Mm > j3Max)
+      limitViolations.push(`J3=${j3Mm.toFixed(1)} mm ngoài [${j3Min}, ${j3Max}]`);
 
     const detJ = l1 * l2 * Math.sin(t2);
     const isSingular = Math.abs(Math.sin(t2)) < singularityEps;
@@ -226,10 +233,14 @@ export function scaraIK({
 
   const warnings = [];
   if (elbowDown.isSingular) {
-    warnings.push('Điểm đích nằm rất gần vùng KỲ DỊ (|sin θ2| ≈ 0) — hai nhánh nghiệm gần trùng nhau, vận tốc khớp có thể tăng vọt!');
+    warnings.push(
+      'Điểm đích nằm rất gần vùng KỲ DỊ (|sin θ2| ≈ 0) — hai nhánh nghiệm gần trùng nhau, vận tốc khớp có thể tăng vọt!',
+    );
   }
   if (!validSolutions.length) {
-    warnings.push('Điểm nằm trong vùng với hình học nhưng CẢ 2 nhánh nghiệm đều vi phạm giới hạn khớp (Joint Limits)!');
+    warnings.push(
+      'Điểm nằm trong vùng với hình học nhưng CẢ 2 nhánh nghiệm đều vi phạm giới hạn khớp (Joint Limits)!',
+    );
   }
 
   return {

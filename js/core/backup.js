@@ -58,15 +58,25 @@ export function validateModuleItem(storeName, item, deviceId = getDeviceId()) {
 
   if (storeName === 'bookmarks') {
     const link = safeHttpUrl(item.link);
-    if (!link) return { ok: false, error: `Bookmark có URL không hợp lệ: ${String(item.link || '').slice(0, 40)}` };
+    if (!link)
+      return {
+        ok: false,
+        error: `Bookmark có URL không hợp lệ: ${String(item.link || '').slice(0, 40)}`,
+      };
     return {
       ok: true,
       value: {
         ...base,
-        title: String(item.title || link).trim().slice(0, 400),
+        title: String(item.title || link)
+          .trim()
+          .slice(0, 400),
         link,
-        source: String(item.source || '').trim().slice(0, 120),
-        desc: String(item.desc || '').trim().slice(0, 1000),
+        source: String(item.source || '')
+          .trim()
+          .slice(0, 120),
+        desc: String(item.desc || '')
+          .trim()
+          .slice(0, 1000),
         tag: String(item.tag || '#Nhúng').slice(0, 48),
         savedAt: Number(item.savedAt) || base.createdAt,
         kind: item.kind === 'repo' ? 'repo' : 'rss',
@@ -89,7 +99,9 @@ export function validateModuleItem(storeName, item, deviceId = getDeviceId()) {
         startDate: item.startDate ? String(item.startDate).slice(0, 32) : '',
         deadline: item.deadline ? String(item.deadline).slice(0, 32) : '',
         progress: Math.max(0, Math.min(100, Number(item.progress) || 0)),
-        tags: Array.isArray(item.tags) ? item.tags.map((t) => String(t).trim().slice(0, 40)).filter(Boolean) : [],
+        tags: Array.isArray(item.tags)
+          ? item.tags.map((t) => String(t).trim().slice(0, 40)).filter(Boolean)
+          : [],
         githubUrl: item.githubUrl ? safeHttpUrl(item.githubUrl) : '',
         tasks: Array.isArray(item.tasks) ? item.tasks : [],
         logs: Array.isArray(item.logs) ? item.logs : [],
@@ -107,7 +119,8 @@ export function validateModuleItem(storeName, item, deviceId = getDeviceId()) {
     const qty = Number(item.quantity ?? item.qty ?? 1);
     const unitPrice = Number(item.unitPrice ?? item.price ?? 0);
     if (!Number.isFinite(qty) || qty <= 0) return { ok: false, error: 'Số lượng BOM phải > 0' };
-    if (!Number.isFinite(unitPrice) || unitPrice < 0) return { ok: false, error: 'Đơn giá BOM không hợp lệ' };
+    if (!Number.isFinite(unitPrice) || unitPrice < 0)
+      return { ok: false, error: 'Đơn giá BOM không hợp lệ' };
     return {
       ok: true,
       value: {
@@ -120,7 +133,9 @@ export function validateModuleItem(storeName, item, deviceId = getDeviceId()) {
         supplier: String(item.supplier || '').slice(0, 160),
         datasheetUrl: item.datasheetUrl ? safeHttpUrl(item.datasheetUrl) : '',
         purchaseUrl: item.purchaseUrl ? safeHttpUrl(item.purchaseUrl) : '',
-        purchaseStatus: ['pending', 'ordered', 'purchased', 'cancelled'].includes(item.purchaseStatus)
+        purchaseStatus: ['pending', 'ordered', 'purchased', 'cancelled'].includes(
+          item.purchaseStatus,
+        )
           ? item.purchaseStatus
           : 'pending',
         stockStatus: ['in_stock', 'low_stock', 'out_of_stock'].includes(item.stockStatus)
@@ -160,7 +175,9 @@ export function validateModuleItem(storeName, item, deviceId = getDeviceId()) {
         warrantyM: Number.isFinite(warrantyM) && warrantyM >= 0 && warrantyM <= 120 ? warrantyM : 0,
         delivered: Boolean(item.delivered || item.status === 'delivered'),
         status: String(item.status || (item.delivered ? 'delivered' : 'received')).slice(0, 32),
-        step: Number.isInteger(Number(item.step)) ? Math.max(1, Math.min(11, Number(item.step))) : 1,
+        step: Number.isInteger(Number(item.step))
+          ? Math.max(1, Math.min(11, Number(item.step)))
+          : 1,
         ts: Number(item.ts) || base.createdAt,
         deliveredAt: item.deliveredAt ? Number(item.deliveredAt) || null : null,
         notes: String(item.notes || '').slice(0, 2000),
@@ -262,13 +279,30 @@ export async function previewBackup(input, { deviceId = getDeviceId() } = {}) {
   try {
     obj = typeof input === 'string' ? JSON.parse(input) : input;
   } catch (e) {
-    return { valid: false, errors: [`JSON không hợp lệ: ${e.message}`], modules: {}, totalValid: 0, totalFailed: 0 };
+    return {
+      valid: false,
+      errors: [`JSON không hợp lệ: ${e.message}`],
+      modules: {},
+      totalValid: 0,
+      totalFailed: 0,
+    };
   }
 
   if (!obj || typeof obj !== 'object' || Array.isArray(obj)) {
-    return { valid: false, errors: ['Tệp sao lưu phải là đối tượng JSON'], modules: {}, totalValid: 0, totalFailed: 0 };
+    return {
+      valid: false,
+      errors: ['Tệp sao lưu phải là đối tượng JSON'],
+      modules: {},
+      totalValid: 0,
+      totalFailed: 0,
+    };
   }
-  if (!BACKUP_APPS.has(obj.app) || !obj.data || typeof obj.data !== 'object' || Array.isArray(obj.data)) {
+  if (
+    !BACKUP_APPS.has(obj.app) ||
+    !obj.data ||
+    typeof obj.data !== 'object' ||
+    Array.isArray(obj.data)
+  ) {
     return {
       valid: false,
       errors: ['Tệp không đúng định dạng sao lưu MechaHub / Mechatronics Morning Hub'],
@@ -284,7 +318,9 @@ export async function previewBackup(input, { deviceId = getDeviceId() } = {}) {
     const actual = await computeChecksum(obj.data);
     checksumVerified = actual === obj.checksum;
     if (!checksumVerified) {
-      errors.push('Cảnh báo: Checksum SHA-256 không khớp — tệp sao lưu có thể đã bị chỉnh sửa hoặc hỏng');
+      errors.push(
+        'Cảnh báo: Checksum SHA-256 không khớp — tệp sao lưu có thể đã bị chỉnh sửa hoặc hỏng',
+      );
     }
   }
 
@@ -327,7 +363,11 @@ export async function previewBackup(input, { deviceId = getDeviceId() } = {}) {
       }
     }
     validatedData[mod] = validItems;
-    modules[mod] = { valid: validItems.length, failed: modErrors.length, errors: modErrors.slice(0, 20) };
+    modules[mod] = {
+      valid: validItems.length,
+      failed: modErrors.length,
+      errors: modErrors.slice(0, 20),
+    };
     totalValid += validItems.length;
     totalFailed += modErrors.length;
   }
@@ -365,7 +405,9 @@ export async function restoreBackup(
   } = {},
 ) {
   if (mode === 'replace' && !confirmReplace) {
-    throw new Error('Chế độ thay thế toàn bộ (replace) yêu cầu xác nhận rõ ràng (confirmReplace: true)');
+    throw new Error(
+      'Chế độ thay thế toàn bộ (replace) yêu cầu xác nhận rõ ràng (confirmReplace: true)',
+    );
   }
 
   const preview = await previewBackup(input, { deviceId });

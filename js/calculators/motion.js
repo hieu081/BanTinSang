@@ -3,7 +3,13 @@
 
 /** 1. Encoder PPR / CPR / Quadrature & Độ phân giải góc */
 export function calcEncoderPro({ ppr, quadMode = 4, rpm = 0 }) {
-  if (!Number.isFinite(ppr) || ppr <= 0 || ![1, 2, 4].includes(Number(quadMode)) || !Number.isFinite(rpm) || rpm < 0) {
+  if (
+    !Number.isFinite(ppr) ||
+    ppr <= 0 ||
+    ![1, 2, 4].includes(Number(quadMode)) ||
+    !Number.isFinite(rpm) ||
+    rpm < 0
+  ) {
     return { error: 'Nhập PPR > 0, chế độ quadrature (1x/2x/4x) và RPM ≥ 0.' };
   }
   const cpr = ppr * Number(quadMode);
@@ -12,7 +18,9 @@ export function calcEncoderPro({ ppr, quadMode = 4, rpm = 0 }) {
   const freqHz = (cpr * rpm) / 60;
   const warnings = [];
   if (freqHz > 200000) {
-    warnings.push(`Tần số xung ${(freqHz / 1000).toFixed(1)} kHz (> 200 kHz): cần ngõ vào Differential Line Driver (RS-422) và Hardware Timer Encoder, tránh đọc bằng ngắt mềm!`);
+    warnings.push(
+      `Tần số xung ${(freqHz / 1000).toFixed(1)} kHz (> 200 kHz): cần ngõ vào Differential Line Driver (RS-422) và Hardware Timer Encoder, tránh đọc bằng ngắt mềm!`,
+    );
   }
   return {
     cpr,
@@ -58,7 +66,10 @@ export function calcServoGearbox({
     motorRpm < 0 ||
     motorTorqueNm < 0
   ) {
-    return { error: 'Kiểm tra lại thông số encoder, tỷ số bánh răng điện tử, hộp số (> 0) và hiệu suất (0..100%].' };
+    return {
+      error:
+        'Kiểm tra lại thông số encoder, tỷ số bánh răng điện tử, hộp số (> 0) và hiệu suất (0..100%].',
+    };
   }
   // Xung lệnh cần để quay 1 vòng trục motor = encoderPpr * (gearDen / gearNum)
   const cmdPulsesPerMotorRev = encoderPpr * (gearDen / gearNum);
@@ -68,7 +79,9 @@ export function calcServoGearbox({
   const cmdFreqHz = (cmdPulsesPerMotorRev * motorRpm) / 60;
   const warnings = [];
   if (cmdFreqHz > 500000) {
-    warnings.push(`Tần số xung lệnh ${(cmdFreqHz / 1000).toFixed(1)} kHz vượt giới hạn ngõ vào xung thông thường (200–500 kHz) — cần tăng tử số Electronic Gear (N/M) hoặc dùng bus EtherCAT/CANopen.`);
+    warnings.push(
+      `Tần số xung lệnh ${(cmdFreqHz / 1000).toFixed(1)} kHz vượt giới hạn ngõ vào xung thông thường (200–500 kHz) — cần tăng tử số Electronic Gear (N/M) hoặc dùng bus EtherCAT/CANopen.`,
+    );
   }
   return {
     cmdPulsesPerMotorRev,
@@ -85,7 +98,8 @@ export function calcServoGearbox({
       `Tốc độ đầu ra = ${motorRpm} / ${mechGearRatio} = ${outputRpm.toFixed(2)} RPM`,
       `Mô-men đầu ra = ${motorTorqueNm} × ${mechGearRatio} × ${efficiencyPct}% = ${outputTorqueNm.toFixed(3)} N·m`,
     ],
-    assumption: 'Quy ước bánh răng điện tử phổ biến (Panasonic/Mitsubishi/Delta): N_cmd × (N/M) = P_encoder.',
+    assumption:
+      'Quy ước bánh răng điện tử phổ biến (Panasonic/Mitsubishi/Delta): N_cmd × (N/M) = P_encoder.',
     reference: 'Panasonic MINAS A6 / Delta ASDA-B2 Servo Technical Manual',
   };
 }
@@ -125,7 +139,12 @@ export function calcLinearDrive({
   const warnings = [];
 
   if (type === 'belt') {
-    if (!Number.isFinite(pulleyTeeth) || pulleyTeeth <= 0 || !Number.isFinite(beltPitchMm) || beltPitchMm <= 0) {
+    if (
+      !Number.isFinite(pulleyTeeth) ||
+      pulleyTeeth <= 0 ||
+      !Number.isFinite(beltPitchMm) ||
+      beltPitchMm <= 0
+    ) {
       return { error: 'Số răng pulley và bước đai phải > 0.' };
     }
     mmPerShaftRev = pulleyTeeth * beltPitchMm;
@@ -139,16 +158,25 @@ export function calcLinearDrive({
     const leadM = leadMm / 1000;
     thrustN = (2 * Math.PI * shaftTorqueNm * eta) / leadM;
     if (type === 'leadscrew') {
-      if (Number.isFinite(pitchDiameterMm) && pitchDiameterMm > 0 && Number.isFinite(frictionCoeff) && frictionCoeff > 0) {
+      if (
+        Number.isFinite(pitchDiameterMm) &&
+        pitchDiameterMm > 0 &&
+        Number.isFinite(frictionCoeff) &&
+        frictionCoeff > 0
+      ) {
         const tanLambda = leadMm / (Math.PI * pitchDiameterMm);
         selfLocking = tanLambda < frictionCoeff;
         if (!selfLocking) {
-          warnings.push('Vitme trượt KHÔNG tự hãm (tan λ ≥ µ) — trục đứng Z bắt buộc phải có phanh điện từ!');
+          warnings.push(
+            'Vitme trượt KHÔNG tự hãm (tan λ ≥ µ) — trục đứng Z bắt buộc phải có phanh điện từ!',
+          );
         }
       }
     } else {
       selfLocking = false;
-      warnings.push('Vitme bi (Ball Screw) hiệu suất cao KHÔNG tự hãm — trục Z đứng bắt buộc có phanh giữ tải khi mất điện.');
+      warnings.push(
+        'Vitme bi (Ball Screw) hiệu suất cao KHÔNG tự hãm — trục Z đứng bắt buộc có phanh giữ tải khi mất điện.',
+      );
     }
   }
 
@@ -170,7 +198,8 @@ export function calcLinearDrive({
       `Vận tốc tuyến tính: v = ${shaftRpm.toFixed(1)} × ${mmPerShaftRev.toFixed(2)} / 60 = ${linearSpeedMmS.toFixed(2)} mm/s`,
       `Lực đẩy lý thuyết: F = ${thrustN.toFixed(1)} N (${(thrustN / 9.80665).toFixed(2)} kgf)`,
     ],
-    assumption: 'Bỏ qua lực ma sát thanh trượt tuyến tính, lực quán tính gia tốc và biến dạng đàn hồi dây đai/vitme.',
+    assumption:
+      'Bỏ qua lực ma sát thanh trượt tuyến tính, lực quán tính gia tốc và biến dạng đàn hồi dây đai/vitme.',
     reference: 'THK / HIWIN Ballscrew Catalog; Gates PowerGrip GT2 Catalog',
   };
 }
@@ -213,7 +242,10 @@ export function calcUnitDpos({
     unitsPerOutputRev <= 0 ||
     ![1, -1].includes(Number(direction))
   ) {
-    return { error: 'Kiểm tra lại thông số xung encoder, electronic gear, tỷ số truyền (> 0) và chiều quay (+1/-1).' };
+    return {
+      error:
+        'Kiểm tra lại thông số xung encoder, electronic gear, tỷ số truyền (> 0) và chiều quay (+1/-1).',
+    };
   }
 
   const dir = Number(direction);
@@ -264,8 +296,12 @@ export function calcUnitDpos({
       `2) Xung lệnh / vòng trục đầu ra (qua hộp số ${mechGearRatio}:1): ${cmdPulsesPerOutputRev.toFixed(2)} xung`,
       `3) Hệ số UNITS (ZMotion) = ${cmdPulsesPerOutputRev.toFixed(2)} / ${unitsPerOutputRev} = ${unitsParam.toFixed(4)} xung/đơn vị`,
       `4) DPOS ứng với ${commandPulses} xung (chiều ${dir > 0 ? '+1' : '-1'}, Home=${homeOffset}) = ${dposFromPulses.toFixed(4)}`,
-      pulsesForTarget !== null ? `5) Số xung cần phát để tới DPOS=${targetDpos}: ${Math.round(pulsesForTarget)} xung` : null,
-      calibratedUnits !== null ? `6) Hiệu chuẩn thực nghiệm: hệ số ${calibrationFactor.toFixed(6)} ⇒ UNITS_cal = ${calibratedUnits.toFixed(4)}` : null,
+      pulsesForTarget !== null
+        ? `5) Số xung cần phát để tới DPOS=${targetDpos}: ${Math.round(pulsesForTarget)} xung`
+        : null,
+      calibratedUnits !== null
+        ? `6) Hiệu chuẩn thực nghiệm: hệ số ${calibrationFactor.toFixed(6)} ⇒ UNITS_cal = ${calibratedUnits.toFixed(4)}`
+        : null,
     ].filter(Boolean),
     assumption:
       'Theo quy ước ZMotion ZBasic (UNITS = xung/đơn vị, DPOS = vị trí mục tiêu theo đơn vị người dùng). Các hãng khác (Siemens, Beckhoff, Omron) có thể định nghĩa Scaling Factor đảo ngược — luôn đối chiếu tài liệu bộ điều khiển cụ thể.',
@@ -290,13 +326,21 @@ export function calcAngularConversions({ deg = null, rad = null, rpm = null, rad
     out.rads = rads;
     out.rpm = (rads * 60) / (2 * Math.PI);
   }
-  if (!Object.keys(out).length) return { error: 'Nhập ít nhất một giá trị góc hoặc vận tốc góc hợp lệ.' };
+  if (!Object.keys(out).length)
+    return { error: 'Nhập ít nhất một giá trị góc hoặc vận tốc góc hợp lệ.' };
   return out;
 }
 
 /** 6. Quỹ đạo chuyển động hình thang cơ bản (Trapezoidal / Triangular Motion Profile) */
 export function calcTrapezoidalProfile({ distance, vMax, accel }) {
-  if (!Number.isFinite(distance) || !Number.isFinite(vMax) || !Number.isFinite(accel) || distance <= 0 || vMax <= 0 || accel <= 0) {
+  if (
+    !Number.isFinite(distance) ||
+    !Number.isFinite(vMax) ||
+    !Number.isFinite(accel) ||
+    distance <= 0 ||
+    vMax <= 0 ||
+    accel <= 0
+  ) {
     return { error: 'Quãng đường (S), vận tốc tối đa (v_max) và gia tốc (a) phải > 0 hữu hạn.' };
   }
   const tAccFull = vMax / accel;
@@ -320,7 +364,8 @@ export function calcTrapezoidalProfile({ distance, vMax, accel }) {
         `Vận tốc đỉnh đạt được: v_peak = √(a·S) = ${vPeak.toFixed(3)} đơn vị/s`,
         `t_acc = t_dec = ${tAcc.toFixed(4)} s ⇒ Tổng thời gian T = ${tTotal.toFixed(4)} s`,
       ],
-      assumption: 'Gia tốc đối xứng (a_acc = a_dec), vận tốc đầu/cuối = 0, bỏ qua giới hạn giật (jerk).',
+      assumption:
+        'Gia tốc đối xứng (a_acc = a_dec), vận tốc đầu/cuối = 0, bỏ qua giới hạn giật (jerk).',
       reference: 'Lynch & Park, Modern Robotics, Ch. 9',
     };
   }

@@ -1,10 +1,26 @@
 // js/core/search.js — Global Search & Command Palette (Ctrl+K) hỗ trợ tiếng Việt có dấu & không dấu
 import { $, esc, normalizeVi } from '../utils.js';
 import { store, repos } from '../storage.js';
-import { SPARKS } from '../data/sparks.js';
-import { PARTS } from '../data/parts.js';
-import { BOARDS, CONNECTORS } from '../data/pinouts.js';
-import { INDUCTION_ERRORS, WELDER_FAULTS } from '../data/repair.js';
+
+let staticDataPromise = null;
+function loadStaticSearchData() {
+  if (!staticDataPromise) {
+    staticDataPromise = Promise.all([
+      import('../data/sparks.js'),
+      import('../data/parts.js'),
+      import('../data/pinouts.js'),
+      import('../data/repair.js'),
+    ]).then(([sparksMod, partsMod, pinoutsMod, repairMod]) => ({
+      SPARKS: sparksMod.SPARKS || [],
+      PARTS: partsMod.PARTS || [],
+      BOARDS: pinoutsMod.BOARDS || {},
+      CONNECTORS: pinoutsMod.CONNECTORS || [],
+      INDUCTION_ERRORS: repairMod.INDUCTION_ERRORS || [],
+      WELDER_FAULTS: repairMod.WELDER_FAULTS || [],
+    }));
+  }
+  return staticDataPromise;
+}
 
 const USAGE_KEY = 'searchUsage';
 
@@ -37,14 +53,70 @@ const MODULE_LABELS = {
 };
 
 const NAV_COMMANDS = [
-  { id: 'nav:today', type: 'nav', title: 'Dashboard — Bàn làm việc', sub: 'Trang tổng quan & Widget cá nhân', keywords: 'dashboard sang nay trang chu', route: 'today' },
-  { id: 'nav:news', type: 'nav', title: 'Tin kỹ thuật & Podcast', sub: 'Bản tin RSS, GitHub Trending, AI tóm tắt', keywords: 'news tin tuc rss github podcast', route: 'news' },
-  { id: 'nav:tools', type: 'nav', title: 'Lab Tools Pro', sub: 'Bộ công cụ tính toán Cơ điện tử offline', keywords: 'tools cong cu tinh toan calculator', route: 'tools' },
-  { id: 'nav:projects', type: 'nav', title: 'Project Workspace & BOM', sub: 'Quản lý đồ án kỹ thuật, task và BOM', keywords: 'du an project do an bom linh kien', route: 'projects' },
-  { id: 'nav:repair', type: 'nav', title: 'Repair Studio — Sổ sửa chữa', sub: 'Quy trình 11 bước, bảo hành, pan bệnh, mã lỗi', keywords: 'sua chua repair pan benh bao hanh bep tu may han', route: 'repair' },
-  { id: 'nav:knowledge', type: 'nav', title: 'Engineering Knowledge Base', sub: 'Thư viện kiến thức Cơ điện tử & ôn tập ngắt quãng', keywords: 'kien thuc knowledge spark on tap', route: 'knowledge' },
-  { id: 'nav:notes', type: 'nav', title: 'Ghi chú & Bookmarks', sub: 'Lab Log nhanh & bài viết đã lưu', keywords: 'ghi chu note lab log bookmark da luu', route: 'notes' },
-  { id: 'nav:settings', type: 'nav', title: 'Cài đặt hệ thống', sub: 'Giao diện, API Key, Đồng bộ E2EE, Sao lưu SHA-256', keywords: 'cai dat settings theme sync backup export import', route: 'settings' },
+  {
+    id: 'nav:today',
+    type: 'nav',
+    title: 'Dashboard — Bàn làm việc',
+    sub: 'Trang tổng quan & Widget cá nhân',
+    keywords: 'dashboard sang nay trang chu',
+    route: 'today',
+  },
+  {
+    id: 'nav:news',
+    type: 'nav',
+    title: 'Tin kỹ thuật & Podcast',
+    sub: 'Bản tin RSS, GitHub Trending, AI tóm tắt',
+    keywords: 'news tin tuc rss github podcast',
+    route: 'news',
+  },
+  {
+    id: 'nav:tools',
+    type: 'nav',
+    title: 'Lab Tools Pro',
+    sub: 'Bộ công cụ tính toán Cơ điện tử offline',
+    keywords: 'tools cong cu tinh toan calculator',
+    route: 'tools',
+  },
+  {
+    id: 'nav:projects',
+    type: 'nav',
+    title: 'Project Workspace & BOM',
+    sub: 'Quản lý đồ án kỹ thuật, task và BOM',
+    keywords: 'du an project do an bom linh kien',
+    route: 'projects',
+  },
+  {
+    id: 'nav:repair',
+    type: 'nav',
+    title: 'Repair Studio — Sổ sửa chữa',
+    sub: 'Quy trình 11 bước, bảo hành, pan bệnh, mã lỗi',
+    keywords: 'sua chua repair pan benh bao hanh bep tu may han',
+    route: 'repair',
+  },
+  {
+    id: 'nav:knowledge',
+    type: 'nav',
+    title: 'Engineering Knowledge Base',
+    sub: 'Thư viện kiến thức Cơ điện tử & ôn tập ngắt quãng',
+    keywords: 'kien thuc knowledge spark on tap',
+    route: 'knowledge',
+  },
+  {
+    id: 'nav:notes',
+    type: 'nav',
+    title: 'Ghi chú & Bookmarks',
+    sub: 'Lab Log nhanh & bài viết đã lưu',
+    keywords: 'ghi chu note lab log bookmark da luu',
+    route: 'notes',
+  },
+  {
+    id: 'nav:settings',
+    type: 'nav',
+    title: 'Cài đặt hệ thống',
+    sub: 'Giao diện, API Key, Đồng bộ E2EE, Sao lưu SHA-256',
+    keywords: 'cai dat settings theme sync backup export import',
+    route: 'settings',
+  },
 ];
 
 let registeredCalculators = [];
@@ -98,6 +170,8 @@ export function scoreEntry(queryNorm, rawQueryLower, entry, usageMap = {}) {
 
 /** Thu thập toàn bộ chỉ mục tìm kiếm xuyên suốt mọi module */
 export async function buildSearchCorpus() {
+  const { SPARKS, PARTS, BOARDS, CONNECTORS, INDUCTION_ERRORS, WELDER_FAULTS } =
+    await loadStaticSearchData();
   const entries = [...NAV_COMMANDS];
 
   for (const c of registeredCalculators) {
@@ -261,7 +335,9 @@ export async function buildSearchCorpus() {
 export async function searchAll(query, { limit = 20, corpus = null } = {}) {
   const all = corpus || (await buildSearchCorpus());
   const qNorm = normalizeVi(query);
-  const qLower = String(query || '').trim().toLowerCase();
+  const qLower = String(query || '')
+    .trim()
+    .toLowerCase();
   const usage = getUsageCounts();
 
   const scored = [];
@@ -310,7 +386,8 @@ export function initCommandPalette({ onNavigate }) {
   const renderResults = () => {
     const box = $('#cmd-results', paletteEl);
     if (!results.length) {
-      box.innerHTML = '<div class="cmd-empty">Không tìm thấy kết quả phù hợp. Thử từ khóa khác (VD: ohm, stm32, scara, modbus, H20R1203).</div>';
+      box.innerHTML =
+        '<div class="cmd-empty">Không tìm thấy kết quả phù hợp. Thử từ khóa khác (VD: ohm, stm32, scara, modbus, H20R1203).</div>';
       return;
     }
     box.innerHTML = results

@@ -250,7 +250,8 @@ export const PARTS = [
     spec: 'Vds = 55V · Id = 47A (@Tc=25°C) · Rds(on) = 22 mΩ (@Vgs=10V), 25 mΩ (@Vgs=5V), 35 mΩ (@Vgs=4V)',
     absMax: 'Vds max 55V, Vgs max ±16V, Pd max 110W (@Tc=25°C), Tj max 175°C',
     datasheet: 'Infineon IRLZ44NPbF Datasheet',
-    equiv: 'IRL540N (100V), STP55NF06L (chú ý so sánh Vgs(th), Qg, Rds(on) và SOA — không chỉ dựa vào V/I!)',
+    equiv:
+      'IRL540N (100V), STP55NF06L (chú ý so sánh Vgs(th), Qg, Rds(on) và SOA — không chỉ dựa vào V/I!)',
     note: 'Đóng cắt tốt trực tiếp từ MCU 5V (hoặc qua gate driver cho PWM tần số cao với STM32/ESP32 3.3V).',
   },
   {
@@ -298,7 +299,8 @@ export const PARTS = [
     spec: 'I_RMS tới 2.0A (đỉnh 2.8A có tản nhiệt) · Microstep tới 1/256 · StallGuard4 không cần công tắc hành trình',
     absMax: 'VS max 29V (khuyên dùng ≤ 24V), VIO max 5.5V',
     datasheet: 'ADI/Trinamic TMC2209 Datasheet Rev 1.09',
-    equiv: 'TMC2208 (không có StallGuard4/CoolStep, khác dòng cực đại — cần kiểm tra cấu hình firmware)',
+    equiv:
+      'TMC2208 (không có StallGuard4/CoolStep, khác dòng cực đại — cần kiểm tra cấu hình firmware)',
     note: 'CẤM rút/cắm dây động cơ bước khi đang cấp nguồn VM (sẽ phóng áp ngược làm nổ chip ngay lập tức)!',
   },
   {
@@ -344,7 +346,8 @@ export const PARTS = [
     pkg: 'THT 5-pin (Sugar Cube)',
     pins: '2 chân cuộn dây (Coil 5V, R ≈ 70 Ω, I ≈ 71 mA) · COM (chung) · NC (thường đóng) · NO (thường mở)',
     spec: 'Tiếp điểm: 10A 250VAC / 10A 30VDC (tải thuần trở) · Thời gian đóng/nhả ≤ 10/5 ms',
-    absMax: 'Điện áp cuộn dây max 110% V_nom; tải cảm (động cơ/solenoid) phải giảm dòng xuống ≤ 30–50% và gắn mạch snubber RC/MOV',
+    absMax:
+      'Điện áp cuộn dây max 110% V_nom; tải cảm (động cơ/solenoid) phải giảm dòng xuống ≤ 30–50% và gắn mạch snubber RC/MOV',
     datasheet: 'Songle SRD Series Technical Specification',
     equiv: 'Omron G5LE-1-5VDC (chất lượng tiếp điểm công nghiệp cao hơn, cùng bước chân chuẩn)',
     note: 'BẮT BUỘC mắc diode dập xung ngược (1N4148 / 1N4007) song song ngược chiều cuộn dây và lái qua BJT/MOSFET + optocoupler, KHÔNG kéo trực tiếp từ chân GPIO MCU!',
@@ -406,7 +409,8 @@ export const PARTS = [
     spec: 'PPR phổ biến 100–2000 · Tần số đáp ứng tối đa 100 kHz · Ngõ ra NPN cực thu hở (cần pull-up)',
     absMax: 'VCC max 26.4VDC, Dòng tải ngõ ra max 35mA',
     datasheet: 'Omron E6B2-C Incremental Rotary Encoder Datasheet',
-    equiv: 'E6B2-CWZ1X (Line Driver 5V RS-422 chống nhiễu tốt hơn cho dây dài — khác chuẩn tín hiệu)',
+    equiv:
+      'E6B2-CWZ1X (Line Driver 5V RS-422 chống nhiễu tốt hơn cho dây dài — khác chuẩn tín hiệu)',
     note: 'Ngõ ra NPN Open-Collector có thể kéo điện trở pull-up lên 3.3V/5V (cho MCU) hoặc 24V (cho PLC) bất kể nguồn nuôi encoder đang là 12–24V!',
   },
 ];

@@ -206,7 +206,14 @@ function nearestE24Up(ohms) {
 }
 
 export function calcLED(vs, vf, ifMa) {
-  if (!Number.isFinite(vs) || !Number.isFinite(vf) || !Number.isFinite(ifMa) || vs <= 0 || vf < 0 || ifMa <= 0)
+  if (
+    !Number.isFinite(vs) ||
+    !Number.isFinite(vf) ||
+    !Number.isFinite(ifMa) ||
+    vs <= 0 ||
+    vf < 0 ||
+    ifMa <= 0
+  )
     return { error: 'Nhập đủ V nguồn (> 0), Vf (≥ 0) và dòng LED (> 0) hữu hạn.' };
   if (vs <= vf) return { error: 'Nguồn V_s phải lớn hơn điện áp thuận V_f của LED.' };
   const iA = ifMa / 1000;
@@ -215,27 +222,52 @@ export function calcLED(vs, vf, ifMa) {
   const iActualMa = ((vs - vf) / rStd) * 1000;
   const pMw = (vs - vf) * (iActualMa / 1000) * 1000;
   const warnings = [];
-  if (pMw > 250) warnings.push('Công suất tỏa nhiệt trên điện trở > 250 mW — cần dùng trở ≥ 0.5W–1W.');
-  if (ifMa > 30) warnings.push('Dòng > 30 mA vượt ngưỡng LED 5mm tiêu chuẩn — xác nhận datasheet LED công suất.');
-  return { rExact, rStd, iActualMa, pMw, warnings, assumption: 'Mô hình DC tuyến tính, bỏ qua nội trở nguồn và biến thiên Vf theo nhiệt độ.' };
+  if (pMw > 250)
+    warnings.push('Công suất tỏa nhiệt trên điện trở > 250 mW — cần dùng trở ≥ 0.5W–1W.');
+  if (ifMa > 30)
+    warnings.push(
+      'Dòng > 30 mA vượt ngưỡng LED 5mm tiêu chuẩn — xác nhận datasheet LED công suất.',
+    );
+  return {
+    rExact,
+    rStd,
+    iActualMa,
+    pMw,
+    warnings,
+    assumption: 'Mô hình DC tuyến tính, bỏ qua nội trở nguồn và biến thiên Vf theo nhiệt độ.',
+  };
 }
 
 export function calcDivider(vin, r1, r2) {
-  if (!Number.isFinite(vin) || !Number.isFinite(r1) || !Number.isFinite(r2) || r1 < 0 || r2 < 0 || r1 + r2 <= 0)
+  if (
+    !Number.isFinite(vin) ||
+    !Number.isFinite(r1) ||
+    !Number.isFinite(r2) ||
+    r1 < 0 ||
+    r2 < 0 ||
+    r1 + r2 <= 0
+  )
     return { error: 'Nhập Vin hữu hạn và R1, R2 ≥ 0 với R1 + R2 > 0.' };
   const vout = vin * (r2 / (r1 + r2));
   const iMa = (vin / (r1 + r2)) * 1000;
   const pMw = Math.abs(vin * (vin / (r1 + r2))) * 1000;
   const warnings = [];
   if (r1 + r2 < 100) warnings.push('Tổng trở quá nhỏ (< 100 Ω) gây hao dòng và phát nhiệt cao.');
-  if (r1 + r2 > 1e6) warnings.push('Tổng trở > 1 MΩ: trở kháng nguồn cao dễ sai số khi đưa vào ADC không có đệm Op-Amp.');
+  if (r1 + r2 > 1e6)
+    warnings.push(
+      'Tổng trở > 1 MΩ: trở kháng nguồn cao dễ sai số khi đưa vào ADC không có đệm Op-Amp.',
+    );
   return { vout, iMa, pMw, warnings, assumption: 'Mạch cầu phân áp không tải (R_load ≫ R2).' };
 }
 
 /** Định luật Ohm: nhập đúng 2 đại lượng bất kỳ trong {v, i, r, p} */
 export function calcOhm({ v, i, r, p }) {
   const vals = [v, i, r, p];
-  if (vals.some((x) => x !== undefined && x !== null && !Number.isNaN(x) && (!Number.isFinite(x) || x <= 0))) {
+  if (
+    vals.some(
+      (x) => x !== undefined && x !== null && !Number.isNaN(x) && (!Number.isFinite(x) || x <= 0),
+    )
+  ) {
     return { error: 'Các đại lượng V, I, R, P phải là số hữu hạn > 0.' };
   }
   const has = (x) => Number.isFinite(x) && x > 0;
@@ -251,7 +283,14 @@ export function calcOhm({ v, i, r, p }) {
 
 /** Độ rộng đường mạch đồng PCB theo chuẩn IPC-2221 */
 export function calcPcbTrace(currentA, oz = 1, dT = 10) {
-  if (!Number.isFinite(currentA) || !Number.isFinite(oz) || !Number.isFinite(dT) || currentA <= 0 || oz <= 0 || dT <= 0)
+  if (
+    !Number.isFinite(currentA) ||
+    !Number.isFinite(oz) ||
+    !Number.isFinite(dT) ||
+    currentA <= 0 ||
+    oz <= 0 ||
+    dT <= 0
+  )
     return { error: 'Nhập dòng điện, độ dày đồng (oz) và ΔT > 0 hữu hạn.' };
   const thicknessMil = oz * 1.378;
   // IPC-2221: Area (mil^2) = (I / (k * dT^0.44))^(1 / 0.725)
@@ -260,22 +299,47 @@ export function calcPcbTrace(currentA, oz = 1, dT = 10) {
   const extMil = areaExt / thicknessMil;
   const intMil = areaInt / thicknessMil;
   const warnings = [];
-  if (currentA > 35) warnings.push('IPC-2221 được ngoại suy cho dòng > 35A — khuyến nghị kiểm tra bằng IPC-2152 hoặc mô phỏng nhiệt.');
-  if (dT > 40) warnings.push('Độ tăng nhiệt ΔT > 40°C có thể vượt giới hạn Tg của FR-4 nếu nhiệt độ môi trường cao.');
-  return { extMil, extMm: extMil * 0.0254, intMil, intMm: intMil * 0.0254, warnings, assumption: 'Công thức thực nghiệm IPC-2221 (lớp ngoài k=0.048, lớp trong k=0.024), 1 oz ≈ 1.378 mil (35 µm).' };
+  if (currentA > 35)
+    warnings.push(
+      'IPC-2221 được ngoại suy cho dòng > 35A — khuyến nghị kiểm tra bằng IPC-2152 hoặc mô phỏng nhiệt.',
+    );
+  if (dT > 40)
+    warnings.push(
+      'Độ tăng nhiệt ΔT > 40°C có thể vượt giới hạn Tg của FR-4 nếu nhiệt độ môi trường cao.',
+    );
+  return {
+    extMil,
+    extMm: extMil * 0.0254,
+    intMil,
+    intMm: intMil * 0.0254,
+    warnings,
+    assumption:
+      'Công thức thực nghiệm IPC-2221 (lớp ngoài k=0.048, lớp trong k=0.024), 1 oz ≈ 1.378 mil (35 µm).',
+  };
 }
 
 /** Điện trở Shunt đo dòng + Khuếch đại (VD: INA240/INA219) */
 export function calcShunt(iMaxA, rMohm, gain = 1) {
-  if (!Number.isFinite(iMaxA) || !Number.isFinite(rMohm) || !Number.isFinite(gain) || iMaxA <= 0 || rMohm <= 0 || gain <= 0)
+  if (
+    !Number.isFinite(iMaxA) ||
+    !Number.isFinite(rMohm) ||
+    !Number.isFinite(gain) ||
+    iMaxA <= 0 ||
+    rMohm <= 0 ||
+    gain <= 0
+  )
     return { error: 'Nhập dòng, R_shunt và Gain > 0 hữu hạn.' };
   const rOhm = rMohm / 1000;
   const vShuntMv = iMaxA * rOhm * 1000;
   const pWatt = iMaxA * iMaxA * rOhm;
   const vAdcV = (vShuntMv / 1000) * gain;
   const warnings = [];
-  if (pWatt > 1) warnings.push(`Công suất tỏa nhiệt ${pWatt.toFixed(2)}W — cần shunt công suất ≥ ${(pWatt * 2).toFixed(1)}W (hệ số an toàn 2x).`);
-  if (vAdcV > 3.3) warnings.push(`Điện áp ra ADC ${vAdcV.toFixed(2)}V vượt quá mức 3.3V của STM32/ESP32!`);
+  if (pWatt > 1)
+    warnings.push(
+      `Công suất tỏa nhiệt ${pWatt.toFixed(2)}W — cần shunt công suất ≥ ${(pWatt * 2).toFixed(1)}W (hệ số an toàn 2x).`,
+    );
+  if (vAdcV > 3.3)
+    warnings.push(`Điện áp ra ADC ${vAdcV.toFixed(2)}V vượt quá mức 3.3V của STM32/ESP32!`);
   return { vShuntMv, pWatt, vAdcV, warnings };
 }
 
@@ -311,8 +375,16 @@ export function calcBattery(cells, vTotal, capMah, loadMa) {
   if (!Number.isFinite(vTotal) || vTotal <= 0) {
     return { error: 'Nhập điện áp tổng của pin (> 0V, hữu hạn).' };
   }
-  if ((capMah !== undefined && capMah !== null && capMah !== '' && (!Number.isFinite(capMah) || capMah < 0)) ||
-      (loadMa !== undefined && loadMa !== null && loadMa !== '' && (!Number.isFinite(loadMa) || loadMa < 0))) {
+  if (
+    (capMah !== undefined &&
+      capMah !== null &&
+      capMah !== '' &&
+      (!Number.isFinite(capMah) || capMah < 0)) ||
+    (loadMa !== undefined &&
+      loadMa !== null &&
+      loadMa !== '' &&
+      (!Number.isFinite(loadMa) || loadMa < 0))
+  ) {
     return { error: 'Dung lượng (mAh) và dòng tải (mA) không được âm hoặc vô hạn.' };
   }
   const vCell = vTotal / cells;
@@ -354,7 +426,8 @@ export function calcBattery(cells, vTotal, capMah, loadMa) {
     statusText,
     hours,
     fullHours,
-    assumption: 'Đường cong OCV LiPo/Li-ion ở trạng thái nghỉ (không tải), 25°C; hệ số sử dụng thực tế 85%. Không thay thế BMS bảo vệ.',
+    assumption:
+      'Đường cong OCV LiPo/Li-ion ở trạng thái nghỉ (không tải), 25°C; hệ số sử dụng thực tế 85%. Không thay thế BMS bảo vệ.',
   };
 }
 
@@ -523,7 +596,9 @@ export function calcVoltageDrop({ vSrc, currentA, lengthM, areaMm2, tempC = 20 }
     );
   } else if (pct > 10) {
     severity = 'danger';
-    warnings.push(`Sụt áp ${pct.toFixed(1)}% (> 10%) — thiết bị/động cơ có nguy cơ không khởi động được hoặc sập nguồn.`);
+    warnings.push(
+      `Sụt áp ${pct.toFixed(1)}% (> 10%) — thiết bị/động cơ có nguy cơ không khởi động được hoặc sập nguồn.`,
+    );
   } else if (pct > 5) {
     severity = 'warn';
     warnings.push(`Sụt áp ${pct.toFixed(1)}% vượt khuyến nghị 3–5% cho mạch DC.`);
@@ -536,7 +611,9 @@ export function calcVoltageDrop({ vSrc, currentA, lengthM, areaMm2, tempC = 20 }
     );
   } else if (currentDensity > 6) {
     if (severity === 'ok') severity = 'warn';
-    warnings.push(`Mật độ dòng ${currentDensity.toFixed(1)} A/mm² (> 6 A/mm²) — chỉ dùng cho dây thoáng khí ngắn hạn.`);
+    warnings.push(
+      `Mật độ dòng ${currentDensity.toFixed(1)} A/mm² (> 6 A/mm²) — chỉ dùng cho dây thoáng khí ngắn hạn.`,
+    );
   }
 
   return {
@@ -580,10 +657,14 @@ export function calcBatteryPack({ chem = 'liion', s = 3, p = 2, cellMah = 2600, 
     'Bắt buộc dùng BMS đúng số cell (S) và hóa học pin, cân bằng áp cell trước khi ghép song song (ΔV < 0.05V).',
   ];
   if (vFull > 60) {
-    warnings.push(`CẢNH BÁO ĐIỆN ÁP CAO DC (${vFull.toFixed(1)}V > 60V DC) — nguy cơ giật điện và hồ quang DC, cần quy trình an toàn chuyên dụng.`);
+    warnings.push(
+      `CẢNH BÁO ĐIỆN ÁP CAO DC (${vFull.toFixed(1)}V > 60V DC) — nguy cơ giật điện và hồ quang DC, cần quy trình an toàn chuyên dụng.`,
+    );
   }
   if (wh > 100) {
-    warnings.push(`Năng lượng pack ${wh.toFixed(0)} Wh (> 100 Wh) — cần cầu chì bảo vệ ngắn mạch và tuân thủ quy định vận chuyển pin Lithium.`);
+    warnings.push(
+      `Năng lượng pack ${wh.toFixed(0)} Wh (> 100 Wh) — cần cầu chì bảo vệ ngắn mạch và tuân thủ quy định vận chuyển pin Lithium.`,
+    );
   }
   return {
     label: vSpec.label,
@@ -596,7 +677,8 @@ export function calcBatteryPack({ chem = 'liion', s = 3, p = 2, cellMah = 2600, 
     maxA,
     maxW,
     warnings,
-    assumption: 'Các cell cùng lô, nội trở đồng đều; dòng xả tối đa lý thuyết cần giảm tải (derating) 20–30% cho nhiệt độ và cầu kẽm/dây dẫn.',
+    assumption:
+      'Các cell cùng lô, nội trở đồng đều; dòng xả tối đa lý thuyết cần giảm tải (derating) 20–30% cho nhiệt độ và cầu kẽm/dây dẫn.',
   };
 }
 

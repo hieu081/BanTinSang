@@ -49,10 +49,12 @@ const ASSET_PATHS = new Set(ASSETS.map((a) => new URL(a, self.location.href).pat
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) =>
-      // Tải từng asset an toàn để 1 file thiếu không làm hỏng toàn bộ cài đặt offline
-      Promise.allSettled(ASSETS.map((url) => cache.add(url))),
-    ),
+    caches.open(CACHE_NAME).then(async (cache) => {
+      // Tải theo từng lô 6 tài nguyên để không làm quá tải kết nối trên máy chủ cục bộ/mạng yếu
+      for (let i = 0; i < ASSETS.length; i += 6) {
+        await Promise.allSettled(ASSETS.slice(i, i + 6).map((url) => cache.add(url)));
+      }
+    }),
   );
   // Không tự skipWaiting() khi đã có phiên bản cũ đang chạy -> chờ người dùng xác nhận qua banner cập nhật an toàn
 });
@@ -74,9 +76,7 @@ self.addEventListener('message', (event) => {
   if (msg.type === 'SKIP_WAITING') {
     self.skipWaiting();
   } else if (msg.type === 'CLEAR_CACHE') {
-    event.waitUntil(
-      caches.keys().then((keys) => Promise.all(keys.map((k) => caches.delete(k)))),
-    );
+    event.waitUntil(caches.keys().then((keys) => Promise.all(keys.map((k) => caches.delete(k)))));
   }
 });
 
@@ -120,10 +120,13 @@ self.addEventListener('fetch', (event) => {
           // Recovery khi cache lỗi
           await caches.delete(CACHE_NAME).catch(() => {});
         }
-        return new Response('MechaHub đang ở chế độ ngoại tuyến. Tài nguyên này chưa có trong bộ nhớ đệm.', {
-          status: 503,
-          headers: { 'Content-Type': 'text/plain; charset=utf-8' },
-        });
+        return new Response(
+          'MechaHub đang ở chế độ ngoại tuyến. Tài nguyên này chưa có trong bộ nhớ đệm.',
+          {
+            status: 503,
+            headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+          },
+        );
       }),
   );
 });

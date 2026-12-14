@@ -306,7 +306,7 @@ main {
 }
 .tab {
   display: none;
-  animation: fadeIn 0.22s ease;
+  animation: fadeIn 0.14s ease;
 }
 .tab.active {
   display: block;
@@ -383,14 +383,15 @@ main {
 }
 .greet h1 {
   margin: 0;
-  font-size: 24px;
+  font-size: clamp(25px, 2.6vw, 32px);
+  line-height: 1.22;
   letter-spacing: -0.02em;
   color: var(--text-strong);
 }
 .greet p {
-  margin: 2px 0 0;
+  margin: 4px 0 0;
   color: var(--muted);
-  font-size: 13.5px;
+  font-size: 14px;
 }
 .greet.speaking {
   border-radius: 12px;
@@ -590,7 +591,8 @@ main {
 }
 .alert-sub {
   color: var(--muted);
-  font-size: 13px;
+  font-size: 12px;
+  line-height: 1.45;
   margin-top: 3px;
 }
 .alert-ok {
@@ -2091,13 +2093,15 @@ body.has-mini-player main {
   backdrop-filter: blur(16px) saturate(170%);
   border-top: 1px solid var(--border);
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, minmax(0, 1fr));
 }
 .tabbar button {
   border: 0;
   background: transparent;
   color: var(--muted);
+  min-width: 0;
   min-height: 48px;
+  padding: 0 2px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -2163,14 +2167,19 @@ body.has-mini-player main {
   font-size: 14px;
   font-weight: 600;
   opacity: 0;
+  visibility: hidden;
   pointer-events: none;
-  transition: 0.25s;
+  transition:
+    opacity 0.15s ease,
+    transform 0.15s ease,
+    visibility 0.15s ease;
   z-index: 60;
   max-width: calc(100vw - 32px);
   text-align: center;
 }
 .toast.show {
   opacity: 1;
+  visibility: visible;
   transform: translate(-50%, 0);
 }
 .sheet-backdrop {
@@ -2252,6 +2261,7 @@ body.has-mini-player main {
 
 /* ---------- CLS stability, News Hero & Sleep Timer ---------- */
 [data-theme='light'] .btn.primary,
+[data-theme='light'] .btn.success,
 [data-theme='light'] .radar-badge {
   color: #ffffff;
 }
@@ -2354,7 +2364,6 @@ body.has-mini-player main {
   font-size: 14px;
 }
 
-
 /* ==========================================================================
    MechaHub v2.0.0 — Engineering Workspace Design System, Sidebar, Dashboard, Command Palette
    ========================================================================== */
@@ -2432,7 +2441,9 @@ textarea:focus-visible,
   background: var(--surface-2);
   color: var(--muted);
   font-size: 13px;
-  transition: border-color 0.15s ease, background 0.15s ease;
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease;
   max-width: 340px;
 }
 .search-trigger:hover {
@@ -2583,7 +2594,10 @@ textarea:focus-visible,
     font-size: 14px;
     font-weight: 500;
     text-align: left;
-    transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    transition:
+      background 0.15s ease,
+      color 0.15s ease,
+      border-color 0.15s ease;
   }
   .nav-item svg {
     width: 19px;
@@ -2635,7 +2649,8 @@ textarea:focus-visible,
 }
 .workspace-head h1 {
   margin: 0;
-  font-size: 22px;
+  font-size: clamp(22px, 2.2vw, 30px);
+  line-height: 1.22;
   font-weight: 700;
   letter-spacing: -0.02em;
   color: var(--text-strong);
@@ -2683,7 +2698,9 @@ textarea:focus-visible,
   color: var(--text-strong);
   text-align: left;
   min-height: 48px;
-  transition: border-color 0.15s ease, background 0.15s ease;
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease;
 }
 .quick-tool-btn:hover {
   border-color: var(--cyan);
@@ -2837,8 +2854,12 @@ textarea:focus-visible,
 
 .workspace-cols {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
+}
+.workspace-cols > *,
+.dashboard-grid > * {
+  min-width: 0;
 }
 @media (min-width: 960px) {
   .workspace-cols {

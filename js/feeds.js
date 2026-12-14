@@ -671,17 +671,20 @@ export function refresh(force = false) {
   inflight = (async () => {
     const sources = buildSources();
     sync.begin('feeds');
-    let rssDelay = 0;
-    await Promise.allSettled(
-      sources.map(async (s) => {
-        if (s.kind === 'rss') {
-          const d = rssDelay;
-          rssDelay += 750;
-          if (d) await new Promise((r) => setTimeout(r, d));
+    // Giới hạn tối đa 2 kết nối nền đồng thời để tránh nghẽn HTTP/1.1 socket pool cho lazy module import
+    const queue = [...sources];
+    const workers = Array.from({ length: Math.min(2, queue.length) }, async () => {
+      while (queue.length) {
+        const s = queue.shift();
+        if (!s) break;
+        try {
+          await loadSource(s, force);
+        } catch (_) {
+          /* ignore individual source failure */
         }
-        return loadSource(s, force);
-      }),
-    );
+      }
+    });
+    await Promise.allSettled(workers);
     rebuild();
     render(true);
     const okCount = sources.filter((s) => sourceStatus[s.id]?.ok).length;

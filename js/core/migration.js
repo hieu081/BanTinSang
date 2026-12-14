@@ -46,10 +46,16 @@ function validateLegacyRecord(store, item, deviceId, now) {
     if (!link) return null;
     const rec = {
       id: item.id,
-      title: String(item.title || link).trim().slice(0, 400),
+      title: String(item.title || link)
+        .trim()
+        .slice(0, 400),
       link,
-      source: String(item.source || '').trim().slice(0, 120),
-      desc: String(item.desc || '').trim().slice(0, 1000),
+      source: String(item.source || '')
+        .trim()
+        .slice(0, 120),
+      desc: String(item.desc || '')
+        .trim()
+        .slice(0, 1000),
       tag: String(item.tag || '#Nhúng').slice(0, 40),
       savedAt: Number(item.savedAt) || Number(item.createdAt) || now,
       kind: item.kind === 'repo' ? 'repo' : 'rss',
@@ -70,7 +76,9 @@ function validateLegacyRecord(store, item, deviceId, now) {
     const rec = {
       id: item.id,
       device: device.slice(0, 300),
-      desc: String(item.desc || '').trim().slice(0, 2000),
+      desc: String(item.desc || '')
+        .trim()
+        .slice(0, 2000),
       price: Number.isFinite(price) && price >= 0 ? price : 0,
       warrantyM: Number.isFinite(warrantyM) && warrantyM >= 0 && warrantyM <= 120 ? warrantyM : 0,
       delivered: Boolean(item.delivered),

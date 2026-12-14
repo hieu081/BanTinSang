@@ -29,7 +29,10 @@ export function calcInductionMotorVfd({
     gearEffPct <= 0 ||
     gearEffPct > 100
   ) {
-    return { error: 'Tần số > 0, số cực P phải là số nguyên chẵn (2, 4, 6, 8…), công suất > 0, tỷ số hộp số > 0.' };
+    return {
+      error:
+        'Tần số > 0, số cực P phải là số nguyên chẵn (2, 4, 6, 8…), công suất > 0, tỷ số hộp số > 0.',
+    };
   }
 
   const polePairs = poles / 2;
@@ -42,7 +45,15 @@ export function calcInductionMotorVfd({
   // Công suất điện đầu vào & hiệu suất tổng
   let elecPowerKw = null;
   let motorEfficiencyPct = null;
-  if (Number.isFinite(voltageV) && voltageV > 0 && Number.isFinite(currentA) && currentA > 0 && Number.isFinite(pf) && pf > 0 && pf <= 1) {
+  if (
+    Number.isFinite(voltageV) &&
+    voltageV > 0 &&
+    Number.isFinite(currentA) &&
+    currentA > 0 &&
+    Number.isFinite(pf) &&
+    pf > 0 &&
+    pf <= 1
+  ) {
     const factor = phases === 3 ? Math.sqrt(3) : 1;
     elecPowerKw = (factor * voltageV * currentA * pf) / 1000;
     motorEfficiencyPct = elecPowerKw > 0 ? (powerKw / elecPowerKw) * 100 : null;
@@ -54,18 +65,28 @@ export function calcInductionMotorVfd({
 
   const warnings = [];
   if (actualRpm > syncRpm) {
-    warnings.push(`Tốc độ thực (${actualRpm} RPM) > tốc độ đồng bộ (${syncRpm.toFixed(1)} RPM) — động cơ đang ở chế độ máy phát / hãm tái sinh (slip âm)!`);
+    warnings.push(
+      `Tốc độ thực (${actualRpm} RPM) > tốc độ đồng bộ (${syncRpm.toFixed(1)} RPM) — động cơ đang ở chế độ máy phát / hãm tái sinh (slip âm)!`,
+    );
   } else if (slipPct > 10 && actualRpm > 0) {
-    warnings.push(`Độ trượt ${slipPct.toFixed(1)}% (> 10%) cao bất thường đối với động cơ lồng sóc tiêu chuẩn — kiểm tra quá tải hoặc sụt áp!`);
+    warnings.push(
+      `Độ trượt ${slipPct.toFixed(1)}% (> 10%) cao bất thường đối với động cơ lồng sóc tiêu chuẩn — kiểm tra quá tải hoặc sụt áp!`,
+    );
   }
   if (freqHz < 20) {
-    warnings.push('VFD chạy < 20 Hz: quạt làm mát gắn trục động cơ quay chậm — cần quạt cưỡng bức độc lập nếu chạy liên tục.');
+    warnings.push(
+      'VFD chạy < 20 Hz: quạt làm mát gắn trục động cơ quay chậm — cần quạt cưỡng bức độc lập nếu chạy liên tục.',
+    );
   }
   if (freqHz > 60) {
-    warnings.push('VFD chạy trên tần số định mức (vùng suy giảm từ thông / Field Weakening): mô-men cực đại giảm tỷ lệ nghịch với tần số.');
+    warnings.push(
+      'VFD chạy trên tần số định mức (vùng suy giảm từ thông / Field Weakening): mô-men cực đại giảm tỷ lệ nghịch với tần số.',
+    );
   }
   if (motorEfficiencyPct !== null && motorEfficiencyPct > 100) {
-    warnings.push('Hiệu suất tính toán > 100% — kiểm tra lại giá trị V, I, cos(φ) và công suất trục thực tế.');
+    warnings.push(
+      'Hiệu suất tính toán > 100% — kiểm tra lại giá trị V, I, cos(φ) và công suất trục thực tế.',
+    );
   }
 
   return {
@@ -83,12 +104,17 @@ export function calcInductionMotorVfd({
     warnings,
     steps: [
       `Số đôi cực p = P/2 = ${polePairs}; Tốc độ đồng bộ n_s = 120·f/P = ${syncRpm.toFixed(1)} RPM`,
-      actualRpm > 0 ? `Độ trượt s = (n_s - n)/n_s = ${slipPct.toFixed(2)}%` : 'Chưa nhập tốc độ thực -> tính mô-men theo tốc độ đồng bộ',
+      actualRpm > 0
+        ? `Độ trượt s = (n_s - n)/n_s = ${slipPct.toFixed(2)}%`
+        : 'Chưa nhập tốc độ thực -> tính mô-men theo tốc độ đồng bộ',
       `Mô-men trục động cơ: T = 9549.3 × P_kW / n = ${torqueNm.toFixed(3)} N·m`,
       `Đầu ra hộp số (${gearRatio}:1, η=${gearEffPct}%): ${gearOutRpm.toFixed(2)} RPM · ${gearOutTorqueNm.toFixed(3)} N·m`,
-      elecPowerKw !== null ? `Công suất điện P_in = ${elecPowerKw.toFixed(3)} kW ⇒ Hiệu suất η ≈ ${motorEfficiencyPct.toFixed(1)}%` : null,
+      elecPowerKw !== null
+        ? `Công suất điện P_in = ${elecPowerKw.toFixed(3)} kW ⇒ Hiệu suất η ≈ ${motorEfficiencyPct.toFixed(1)}%`
+        : null,
     ].filter(Boolean),
-    assumption: 'Giá trị lý thuyết ở chế độ xác lập định mức; khi vận hành thực tế với VFD cần xét thêm tổn hao sóng hài, đặc tuyến V/f và hệ số tải.',
+    assumption:
+      'Giá trị lý thuyết ở chế độ xác lập định mức; khi vận hành thực tế với VFD cần xét thêm tổn hao sóng hài, đặc tuyến V/f và hệ số tải.',
     reference: 'IEC 60034-1; Chapman, Electric Machinery Fundamentals',
   };
 }

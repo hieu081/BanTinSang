@@ -33,9 +33,13 @@ export function calcAnalogScaling({
     signalVal = 4 + ratio * 16;
     signalUnit = 'mA';
     if (signalVal < 3.6) {
-      warnings.push(`CẢNH BÁO ĐỨT DÂY (NAMUR NE 43): Dòng ước tính ${signalVal.toFixed(2)} mA (< 3.6 mA) — kiểm tra cảm biến hoặc nguồn loop 24V!`);
+      warnings.push(
+        `CẢNH BÁO ĐỨT DÂY (NAMUR NE 43): Dòng ước tính ${signalVal.toFixed(2)} mA (< 3.6 mA) — kiểm tra cảm biến hoặc nguồn loop 24V!`,
+      );
     } else if (signalVal > 20.5) {
-      warnings.push(`QUÁ NGƯỠNG (NAMUR NE 43): Dòng ${signalVal.toFixed(2)} mA (> 20.5 mA) — cảm biến bão hòa hoặc lỗi ngắn mạch.`);
+      warnings.push(
+        `QUÁ NGƯỠNG (NAMUR NE 43): Dòng ${signalVal.toFixed(2)} mA (> 20.5 mA) — cảm biến bão hòa hoặc lỗi ngắn mạch.`,
+      );
     }
   } else if (signalType === '0-10V') {
     signalVal = ratio * 10;
@@ -59,9 +63,12 @@ export function calcAnalogScaling({
     steps: [
       `Tỷ lệ chuẩn hóa: r = (${rawVal} - ${rawMin}) / (${rawMax} - ${rawMin}) = ${ratio.toFixed(6)} (${pct.toFixed(2)}%)`,
       `Giá trị kỹ thuật: Y = ${engMin} + r·(${engMax} - ${engMin}) = ${engVal.toFixed(4)}`,
-      signalVal !== null ? `Tín hiệu vật lý tương ứng (${signalType}): ${signalVal.toFixed(3)} ${signalUnit}` : null,
+      signalVal !== null
+        ? `Tín hiệu vật lý tương ứng (${signalType}): ${signalVal.toFixed(3)} ${signalUnit}`
+        : null,
     ].filter(Boolean),
-    assumption: 'Quan hệ tuyến tính hoàn hảo giữa tín hiệu đo, thanh ghi ADC/PLC và đại lượng kỹ thuật.',
+    assumption:
+      'Quan hệ tuyến tính hoàn hảo giữa tín hiệu đo, thanh ghi ADC/PLC và đại lượng kỹ thuật.',
     reference: 'Siemens S7-1200/1500 System Manual; NAMUR NE 43 (4–20mA diagnostics)',
   };
 }
@@ -78,7 +85,13 @@ export function calcEngToRaw({ engVal, engMin = 0, engMax = 100, rawMin = 0, raw
 
 /** 2. PLC Timer / Counter / Scan Cycle Timing */
 export function calcPlcTiming({ scanMs = 5, preset = 100, timebaseMs = 10, inputFreqHz = 0 }) {
-  if (![scanMs, preset, timebaseMs, inputFreqHz].every(Number.isFinite) || scanMs <= 0 || preset < 0 || timebaseMs <= 0 || inputFreqHz < 0) {
+  if (
+    ![scanMs, preset, timebaseMs, inputFreqHz].every(Number.isFinite) ||
+    scanMs <= 0 ||
+    preset < 0 ||
+    timebaseMs <= 0 ||
+    inputFreqHz < 0
+  ) {
     return { error: 'Chu kỳ quét (ms) và timebase phải > 0; preset và tần số phải ≥ 0.' };
   }
   const timerTotalMs = preset * timebaseMs;
@@ -86,7 +99,9 @@ export function calcPlcTiming({ scanMs = 5, preset = 100, timebaseMs = 10, input
   const worstCaseLatencyMs = 2 * scanMs;
   const warnings = [];
   if (inputFreqHz > 0 && inputFreqHz > maxStandardInputHz) {
-    warnings.push(`Tần số xung ${inputFreqHz} Hz vượt giới hạn ngõ vào thường (${maxStandardInputHz.toFixed(1)} Hz ở scan ${scanMs} ms) — BẮT BUỘC dùng bộ đếm tốc độ cao HSC (High-Speed Counter)!`);
+    warnings.push(
+      `Tần số xung ${inputFreqHz} Hz vượt giới hạn ngõ vào thường (${maxStandardInputHz.toFixed(1)} Hz ở scan ${scanMs} ms) — BẮT BUỘC dùng bộ đếm tốc độ cao HSC (High-Speed Counter)!`,
+    );
   }
   return {
     timerTotalMs,
@@ -106,7 +121,10 @@ export function calcPlcTiming({ scanMs = 5, preset = 100, timebaseMs = 10, input
 
 /** 3. Chuyển đổi Hệ cơ số (Bin / Dec / Hex) & Bitwise Operations */
 export function convertBaseAndBits({ rawStr, base = 10, bitWidth = 16 }) {
-  const clean = String(rawStr || '').trim().replace(/^0[xXbB]/, '').replace(/[_\s]/g, '');
+  const clean = String(rawStr || '')
+    .trim()
+    .replace(/^0[xXbB]/, '')
+    .replace(/[_\s]/g, '');
   if (!clean) return { error: 'Nhập giá trị số cần chuyển đổi.' };
   const val = parseInt(clean, base);
   if (!Number.isFinite(val) || Number.isNaN(val)) {
@@ -118,7 +136,10 @@ export function convertBaseAndBits({ rawStr, base = 10, bitWidth = 16 }) {
   const signBit = bits === 32 ? 0x80000000 : 1 << (bits - 1);
   const signed = (unsigned & signBit) !== 0 ? unsigned - Math.pow(2, bits) : unsigned;
   const binStr = unsigned.toString(2).padStart(bits, '0');
-  const hexStr = unsigned.toString(16).toUpperCase().padStart(bits / 4, '0');
+  const hexStr = unsigned
+    .toString(16)
+    .toUpperCase()
+    .padStart(bits / 4, '0');
   return {
     unsigned,
     signed,
@@ -132,12 +153,20 @@ export function convertBaseAndBits({ rawStr, base = 10, bitWidth = 16 }) {
 
 /** 4. Word / DWord & Endianness Swap (ABCD, CDAB, BADC, DCBA) */
 export function convertEndianness32(hex32Str) {
-  const clean = String(hex32Str || '').trim().replace(/^0x/i, '').replace(/\s+/g, '');
+  const clean = String(hex32Str || '')
+    .trim()
+    .replace(/^0x/i, '')
+    .replace(/\s+/g, '');
   if (!/^[0-9a-fA-F]{1,8}$/.test(clean)) {
     return { error: 'Nhập giá trị 32-bit Hex hợp lệ (tối đa 8 ký tự hex, VD: 42F6E979).' };
   }
   const padded = clean.padStart(8, '0').toUpperCase();
-  const [A, B, C, D] = [padded.slice(0, 2), padded.slice(2, 4), padded.slice(4, 6), padded.slice(6, 8)];
+  const [A, B, C, D] = [
+    padded.slice(0, 2),
+    padded.slice(2, 4),
+    padded.slice(4, 6),
+    padded.slice(6, 8),
+  ];
   const orders = {
     ABCD: `${A}${B}${C}${D}`, // Big Endian
     CDAB: `${C}${D}${A}${B}`, // Mid-Little (Word Swap — rất phổ biến trên Modbus)
@@ -187,7 +216,10 @@ export function float32ToIeee754(numVal) {
 }
 
 export function ieee754HexToFloat32(hexStr) {
-  const clean = String(hexStr || '').trim().replace(/^0x/i, '').replace(/\s+/g, '');
+  const clean = String(hexStr || '')
+    .trim()
+    .replace(/^0x/i, '')
+    .replace(/\s+/g, '');
   if (!/^[0-9a-fA-F]{8}$/.test(clean)) {
     return { error: 'Nhập đúng 8 ký tự Hex 32-bit (VD: 41480000 = 12.5).' };
   }
@@ -201,7 +233,9 @@ export function ieee754HexToFloat32(hexStr) {
 export function calcModbusRegister(addressRaw) {
   const addr = Number(addressRaw);
   if (!Number.isInteger(addr) || addr < 0 || addr > 499999) {
-    return { error: 'Địa chỉ Modbus phải là số nguyên không âm hợp lệ (VD: 40001, 400101, 30001).' };
+    return {
+      error: 'Địa chỉ Modbus phải là số nguyên không âm hợp lệ (VD: 40001, 400101, 30001).',
+    };
   }
   let region, fcRead, fcWrite, offset;
   if (addr >= 400001) {
@@ -255,7 +289,12 @@ export function calcModbusCrc16(hexFrameStr) {
     .split(/[\s,:-]+/)
     .filter(Boolean);
   let bytes;
-  if (tokens.length === 1 && tokens[0].length > 2 && tokens[0].length % 2 === 0 && /^[0-9a-fA-F]+$/.test(tokens[0])) {
+  if (
+    tokens.length === 1 &&
+    tokens[0].length > 2 &&
+    tokens[0].length % 2 === 0 &&
+    /^[0-9a-fA-F]+$/.test(tokens[0])
+  ) {
     bytes = [];
     for (let i = 0; i < tokens[0].length; i += 2) {
       bytes.push(parseInt(tokens[0].slice(i, i + 2), 16));

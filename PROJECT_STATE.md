@@ -1,97 +1,99 @@
 # PROJECT_STATE.md — Nguồn trạng thái chính thức duy nhất
 
 > **Sản phẩm:** MechaHub – Personal Engineering Workspace
+> **Phiên bản:** `2.0.0` (Stable Release)
 > **Tác giả:** DoHieu | **Copyright © 2026 DoHieu**
 
 ## 1. Trạng thái tổng quan
 
-- **Phiên bản hiện tại:** `2.0.0-rc.1` (đang kiểm thử QA độc lập trước khi phát hành `2.0.0`)
-- **Phase đang thực hiện:** `Independent QA & Verification`
-- **Phase đã hoàn thành:** `Phase 0`, `Phase 1`, `Phase 2`, `Phase 3`, `Phase 4`
-- **Git commit gần nhất:** `f0727df` (`feat(tts): multi-provider fast human TTS, remove preview & verbose clutter (v27)`)
-- **Trạng thái Git working tree được bảo toàn:** `.gitignore` có thay đổi chưa commit của người dùng (bỏ qua `/Web-Development-Toolkit/`, `/Web-Development-Toolkit.zip`, `/toolkit-sandbox/`); tệp `web-bantin-chatgpt.zip` untracked — giữ nguyên, không xóa và không stage.
+- **Phiên bản hiện tại:** `2.0.0`
+- **Trạng thái phát hành:** **READY FOR RELEASE (Phase 0–4 + Independent QA + Build & Packaging hoàn tất)**
+- **Phase đang thực hiện:** Đã hoàn tất toàn bộ phạm vi yêu cầu (`Phase 0` → `Phase 4` + Independent QA + Release v2.0.0). Không mở rộng sang Phase 5.
+- **Phase đã hoàn thành:** `Phase 0`, `Phase 1`, `Phase 2`, `Phase 3`, `Phase 4`, `Independent QA`, `Release Packaging`
+- **Git checkpoint gần nhất trước commit cuối:** `88afb7e` (sẽ tạo commit checkpoint cuối cho Independent QA & Release v2.0.0)
+- **Tài nguyên cục bộ được bảo toàn nguyên vẹn:** `Web-Development-Toolkit/`, `web-bantin-chatgpt.zip`, `.data/` — không chỉnh sửa, không xóa, không stage.
 
-## 2. Kiến trúc hiện tại (Baseline trước Phase 1)
+## 2. Kiến trúc hiện tại (MechaHub v2.0.0)
 
-- **Frontend:** Vanilla HTML/CSS/JS ES Modules (`index.html`, `css/styles.css`, `js/*.js`, `js/data/*.js`), 4 tab (`today`, `news`, `tools`, `notes`), giới hạn `max-width: 720px`.
-- **Storage:** Toàn bộ lưu trong `localStorage` (`mmh:*`), không có IndexedDB, không có tombstone, import cắt còn 500 mục và làm mất `updatedAt`.
-- **Backend Local:** `server.py` (Python 3.10 `ThreadingHTTPServer`, lưu sync trong RAM `OrderedDict`, thiếu `do_HEAD` guard, thiếu rate limiting).
-- **Backend Cloud:** `cloudflare/worker.js` (Cloudflare Worker + KV `SYNC_KV`, chấp nhận sync payload không kiểm tra cấu trúc E2EE, `/api/tts` dùng GET query + Edge public cache, thiếu rate limiting).
-- **PWA:** `manifest.json`, `sw.js` (`mmh-shell-v27`, gọi `skipWaiting()` tự động).
+- **Frontend:** Vanilla HTML/CSS/JS ES Modules (0 runtime dependencies), 8 không gian làm việc (`today`, `news`, `tools`, `projects`, `repair`, `knowledge`, `notes`, `settings`), Desktop Full-Width tới `1480px` kèm Collapsible Sidebar, Mobile Bottom Navigation 5 nút (1 hàng gọn từ `320px`), Light/Dark/System theme chuẩn WCAG 2.2 AA, Command Palette `Ctrl+K` tiếng Việt có/không dấu.
+- **Storage & Migration:** IndexedDB `MechaHubDB` v1 (`js/core/db.js`, `js/core/repositories.js`) với metadata chuẩn `{id, createdAt, updatedAt, deletedAt, revision, deviceId}`, fallback `MemoryDatabase`, `StorageQuotaError`, migration 8 bước idempotent từ `localStorage` (`js/core/migration.js`, kiểm thử tới `10.000` bản ghi), Backup/Restore có SHA-256 checksum + preview + Merge/Replace + rollback (`js/core/backup.js`).
+- **Sync & Security:** Tombstone xóa không hồi sinh, conflict detection (`syncConflicts`), deterministic merge, clock skew guard, exponential backoff retry, E2EE v2 `AES-256-GCM` nghiêm ngặt, Session-only secrets (`js/core/secrets.js`), `POST /api/tts` + `Cache-Control: private, no-store`, strict CSP/SSRF/XSS/HEAD/rate-limit.
+- **Engineering Tools Pro (100% Offline):** 25 calculator chuyên sâu chia 8 miền (`js/calculators/`) + mô phỏng tương tác 2D SVG Robot 2R/SCARA + biểu đồ hồi quy SVG + thư viện 14 linh kiện có nguồn datasheet chính thức (`docs/TECHNICAL_REFERENCES.md`).
+- **Personal Engineering Workspace:** Project Workspace (9 template + task + log + BOM Manager CSV), Repair Studio (quy trình 11 bước + điểm đo + bảo hành + cảnh báo điện áp cao + kho pan bệnh 8 nhóm), Engineering Knowledge Base (75 thẻ đã xác minh / 18 nhóm + Spaced Repetition), Technical News & Podcast (dedupe URL + `gnewsTerms` động + giới hạn 2 worker nền).
+- **Backend Local:** `server.py` (Python 3 + SQLite3 WAL `.data/mechahub_sync.db` + `request_queue_size = 128` + `do_HEAD` guard + sliding-window rate limiter + E2EE v2 + `POST /api/tts` + `/api/health`).
+- **Backend Cloud:** `cloudflare/worker.js` (strict E2EE v2 + `expectedRevision -> 409` + per-IP rate limiter + `POST /api/tts` không public cache + `HEAD /api/* -> 405`).
+- **PWA:** `manifest.json` (`MechaHub – Personal Engineering Workspace`, v2.0.0), `sw.js` (`mechahub-shell-v2.0.0`, precache theo lô 6 file, banner cập nhật an toàn không reload đột ngột).
 
-## 3. Danh sách module hiện có
+## 3. Danh sách module chính
 
-| Module | File | Kích thước | Ghi chú |
-|---|---|---:|---|
-| Core Boot | `js/app.js` | 15.4 KB | Điều phối 4 tab, clock, spark, SW |
-| Storage & Sync | `js/storage.js` | 24.4 KB | `localStorage`, E2EE sync (thiếu tombstone/IDB) |
-| Utils | `js/utils.js` | 6.0 KB | DOM, `esc`, `safeHttpUrl`, `stripHTML` |
-| Telemetry | `js/telemetry.js` | 17.5 KB | Open-Meteo, AQI, cảnh báo ẩm, tỷ giá |
-| News & AI | `js/feeds.js` | 55.2 KB | RSS proxy, GitHub API, Radar, Groq/Gemini |
-| TTS | `js/tts.js` | 30.7 KB | Azure, FPT, Gemini, Edge Neural, Web Speech |
-| Lab Tools | `js/tools.js` | 98.4 KB | Nguyên khối lớn — cần tách `js/calculators/` |
-| Notes & Repair | `js/notes.js` | 29.3 KB | Lab Log, BOM đơn giản, Repairs, Pan Wiki, Bookmarks |
-| Settings | `js/settings.js` | 27.7 KB | Cấu hình, keys, theme, backup/sync |
-| Data | `js/data/{sparks,pinouts,parts,repair}.js` | 147.0 KB | 75 sparks, 4 boards + connectors, parts, E0–E8 |
-| Styles | `css/styles.css` | 44.3 KB | Dark/Light, `max-width: 720px` |
-| Local Server | `server.py` | 30.2 KB | Static whitelist, RSS/Article/TTS/Sync |
-| Cloud Worker | `cloudflare/worker.js` | 38.2 KB | CORS, SSRF guard, Edge TTS, KV Sync |
+| Nhóm | Đường dẫn | Vai trò |
+|---|---|---|
+| Core & Storage | `js/core/{db,repositories,migration,sync-engine,backup,secrets,search}.js` | IndexedDB, Repositories, Migration, Sync E2EE, Backup SHA-256, Session Secrets, Global Search `Ctrl+K` |
+| Calculators Pro | `js/calculators/{registry,electronics,motion,robotics,plc,motor,measurement,cnc,embedded}.js` | 25 công thức Cơ điện tử thuần offline + 2R/SCARA FK/IK + Modbus CRC-16 + STM32 Timer |
+| Workspace UI | `js/modules/{dashboard,tools-pro,projects,repair-studio,knowledge}.js` | 12 Widget Dashboard, Tools Pro Studio SVG, Projects+BOM, Repair 11 bước, Knowledge Base |
+| Legacy & Services | `js/{app,storage,utils,telemetry,feeds,tts,tools,notes,settings,theme-init}.js` | Boot, Telemetry, RSS/GitHub/AI, TTS đa nguồn, Legacy Lab Tools, Notes & Settings |
+| Verified Data | `js/data/{sparks,pinouts,parts,repair}.js` | 75 sparks, Pinout boards/connectors, 14 linh kiện có nguồn datasheet, bảng mã lỗi E0–E8 |
+| Backends & Scripts | `server.py`, `cloudflare/worker.js`, `setup-env.ps1`, `run-dev.ps1`, `test-all.ps1`, `build.ps1`, `run-production.ps1`, `deploy-cloudflare.ps1`, `.env.example` | Chạy local, test toàn diện, build phát hành, triển khai Cloud |
+| Docs & Reports | `AGENTS.md`, `PROJECT_STATE.md`, `CHANGELOG.md`, `README.md`, `docs/{ARCHITECTURE,ROADMAP,KNOWN_ISSUES,SKILL_INVENTORY,TECHNICAL_REFERENCES,TEST_REPORT,SECURITY_REPORT,PERFORMANCE_REPORT}.md` | Hồ sơ kiến trúc, tài liệu chuyển giao & báo cáo QA/Security/Performance |
 
-## 4. Baseline đo được (Phase 0.3)
+## 4. Kết quả kiểm thử mới nhất (2026-12-14)
 
-- **Unit Tests (`npm.cmd run qa:unit`):** `29/29 PASS` (4 files, 1.17s)
 - **ESLint (`npm.cmd run qa:lint`):** `0 errors, 0 warnings`
-- **Prettier (`npm.cmd run qa:format`):** `PASS` (tất cả file hợp chuẩn)
-- **Build (`npm.cmd run build:dist`):** `PASS` — 7 mục tĩnh PWA
-- **Dung lượng Source (html/css/js/py/worker):** `1,326,109 bytes` (50 files)
-- **Dung lượng Build (`dist/`):** `552,248 bytes` (22 files)
-- **Tổng JavaScript (`js/`):** `452,232 bytes` (14 files)
-- **E2E Playwright (`npm.cmd run qa:e2e`):** `16/16 PASS` (35.0s, desktop + mobile, axe-core 0 violations)
-- **Lighthouse / LCP / CLS / INP / CPU / RAM:** `UNVERIFIED` (sẽ đo chính thức sau khi hoàn thành tối ưu & trong giai đoạn QA)
-- **Live Security Check (`HEAD /server.py`):** Tái hiện thành công lỗi `ISS-006` (`HTTP 200`, `Content-Length: 30179`)
+- **Prettier (`npm.cmd run qa:format`):** `PASS`
+- **Vitest Unit, Regression & Stress (`npm.cmd run qa:unit`):** **`66 / 66 PASS`** (9 files, `847 ms`; stress 31.000 bản ghi `262.7 ms`, merge 10k `48 ms`, backup/restore 1k `27.7 ms`, 1.000 chu kỳ FK+IK+CRC `15.3 ms`)
+- **Playwright E2E, Security, Multi-Viewport & Accessibility (`npm.cmd run qa:e2e`):** **`19 / 19 PASS`, `0 FAILED`** (1 desktop-only multi-viewport test skipped trên mobile; 0 axe violations trên cả Dark & Light, cả Desktop & Mobile; 6 độ phân giải `320×568`..`1920×1080` không tràn ngang, `#tabbar` 1 hàng `< 85px`)
+- **Dependency Audit (`npm.cmd audit`):** **`0 vulnerabilities`**
+- **Lighthouse Desktop:** Performance **`99`**, Accessibility **`100`**, Best Practices **`96`**, SEO **`100`**, FCP **`335 ms`**, LCP **`766 ms`**, CLS **`0.0016`**, TBT **`0 ms`**
+- **Lighthouse Mobile (Slow 4G giả lập):** Performance **`86`**, Accessibility **`100`**, Best Practices **`96`**, SEO **`100`**, FCP **`1272 ms`**, LCP **`3977 ms`**, CLS **`0.0175`**, TBT **`149 ms`**
+- **Build & Packaging (`.\build.ps1`):**
+  - `dist/`: `43 files`, `953,464 bytes` (0 file backend/cache/log; đã chạy thử trực tiếp từ `dist/` với 0 `pageerror`)
+  - `release/MechaHub-v2.0.0.zip`: `305,850 bytes` (`43 entries`, `0 leaked entries`)
+  - **SHA-256:** `d01e077919e5891f738d1ff7f87e99e6c2d5aed69d31deb0542673248f8d1a3f`
 
 ## 5. Quyết định kỹ thuật quan trọng
 
-1. Giữ **Vanilla JS ES Modules** (không chuyển framework) để đảm bảo nhẹ, 0 runtime dependencies, dễ bảo trì.
-2. Nâng cấp storage sang **IndexedDB (`MechaHubDB`)** với Repository Layer + Migration tự động idempotent từ `localStorage`.
-3. Nâng cấp `server.py` sử dụng **SQLite3** (file `data/mechahub_sync.db`, git-ignored) để dữ liệu đồng bộ bền vững qua restart.
-4. Giữ Cloudflare KV tương thích Free Tier kèm kiểm tra E2EE v2 nghiêm ngặt + optimistic `expectedRevision` (`409 Conflict`), đồng thời tài liệu hóa lộ trình Durable Objects cho nhu cầu strict transactional multi-device.
-5. Chuyển `/api/tts` ưu tiên `POST` JSON body + `Cache-Control: private, no-store` để không rò rỉ văn bản qua URL và Edge public cache.
+1. Giữ **Vanilla JS ES Modules** (0 framework, 0 runtime dependencies).
+2. Toàn bộ dữ liệu nghiệp vụ chuyển sang **IndexedDB (`MechaHubDB`)** kèm migration tự động idempotent từ `localStorage` và không có giới hạn cắt 500 bản ghi.
+3. Máy chủ local `server.py` lưu sync bền vững trong **SQLite3 WAL** (`.data/mechahub_sync.db`) và đặt `request_queue_size = 128` để chịu tải tải song song ES Modules + SW precache trên Windows.
+4. Cưỡng bức **E2EE v2 (`AES-256-GCM`)** trên cả Client, Local Server và Cloudflare Worker; `POST /api/tts` với `Cache-Control: private, no-store`.
+5. Lazy-load toàn bộ 6 module workspace phụ và 4 kho dữ liệu tìm kiếm (`search.js`), giữ `<h1>` tĩnh trên Dashboard để đạt LCP `766 ms` và Lighthouse Performance `99/100`.
 
-## 6. Lỗi đã sửa / chưa sửa
+## 6. Lỗi đã sửa / Tồn đọng
 
-- **Đã sửa (Phase 1 & 2):** `ISS-001` → `ISS-014`, `ISS-016`, `ISS-018`, `ISS-019` (17 lỗi đã khắc phục kèm regression & E2E tests).
-- **Còn lại (Phase 3–4):** `ISS-015` (tách file nguyên khối), `ISS-017` (mở rộng công thức Phase 3), `ISS-020` (`gnewsTerms`), `ISS-021` (tài liệu Durable Objects). Xem `docs/KNOWN_ISSUES.md`.
+- **Đã sửa 100% các lỗi đã xác minh:** `ISS-001` → `ISS-020` (tất cả lỗi Phase 0), `QA-BUG-01` → `QA-BUG-06` (tất cả lỗi phát hiện trong Independent QA). Không còn lỗi Critical hoặc High nào chưa xử lý.
+- **Mục `UNVERIFIED` minh bạch:** Kiểm thử trên thiết bị vật lý thật (iOS Safari / Android Chrome) và triển khai Cloudflare Production thực tế (chưa deploy khi chưa có sự cho phép của chủ dự án). Chi tiết tại `docs/KNOWN_ISSUES.md` và `docs/TEST_REPORT.md`.
 
-## 7. File đã thay đổi trong phiên
-
-- Phase 0: `AGENTS.md`, `PROJECT_STATE.md`, `docs/SKILL_INVENTORY.md`, `docs/KNOWN_ISSUES.md`, `docs/ARCHITECTURE.md`, `docs/ROADMAP.md`.
-- Phase 1: `js/core/{db,repositories,migration,sync-engine,backup,secrets}.js`, `js/{storage,notes,settings,tts,tools,app}.js`, `server.py`, `cloudflare/worker.js`, `eslint.config.mjs`, `tests/unit/phase1-storage-sync.test.mjs`, `tests/unit/security.test.mjs`, `tests/e2e/{smoke,security}.spec.mjs`.
-- Phase 2: `index.html`, `css/styles.css`, `manifest.json`, `sw.js`, `js/utils.js`, `js/core/search.js`, `js/modules/dashboard.js`, `js/app.js`, `tests/unit/phase2-ux-search.test.mjs`, `tests/e2e/smoke.spec.mjs`.
-- Phase 3: `js/calculators/{registry,electronics,motion,robotics,plc,motor,measurement,cnc,embedded}.js`, `js/modules/tools-pro.js`, `js/data/parts.js`, `js/tools.js`, `js/app.js`, `docs/TECHNICAL_REFERENCES.md`, `tests/unit/phase3-calculators.test.mjs`.
-- Phase 4: `js/modules/{projects,repair-studio,knowledge}.js`, `js/feeds.js`, `js/core/sync-engine.js`, `sw.js`, `tests/unit/phase4-workspace.test.mjs`.
-
-## 8. Lệnh build, test và chạy WEB
+## 7. Các lệnh build, test và chạy WEB (Windows PowerShell)
 
 ```powershell
-. .\setup-env.ps1
-npm.cmd run qa:unit
-npm.cmd run qa:lint
-npm.cmd run qa:format
-npm.cmd run build:dist
-python server.py
+# Chạy chế độ phát triển cục bộ (http://127.0.0.1:5173)
+.\run-dev.ps1
+
+# Chạy toàn bộ bộ kiểm thử (ESLint, Vitest 66 tests, build dist, Playwright 19 E2E/Security/A11y)
+.\test-all.ps1
+
+# Đóng gói bản phát hành sạch dist/ + release/MechaHub-v2.0.0.zip + SHA-256
+.\build.ps1
+
+# Chạy Local Production Mode
+.\run-production.ps1
+
+# Triển khai Cloudflare (chỉ chạy khi chủ dự án cho phép và đã cấu hình wrangler/secrets)
+.\deploy-cloudflare.ps1
 ```
 
-## 9. Công việc tiếp theo
+## 8. Công việc tiếp theo (Khi chủ dự án yêu cầu)
 
-1. Ghi nhận kết quả cuối cùng của vòng E2E baseline.
-2. Bắt đầu **Phase 1 — Stability, Database & Security**:
-   - Đọc skill `code-security` và `workers-best-practices`.
-   - Triển khai IndexedDB, Repositories, Migration (test tới 10.000 bản ghi), Sync Engine (tombstones + conflicts + backoff), Backup/Restore (checksum + preview + rollback), Secrets (session-only mode).
-   - Cứng hóa `server.py` (SQLite, `do_HEAD`, rate limit, E2EE validation, `POST /api/tts`) và `cloudflare/worker.js` (E2EE validation, `expectedRevision`, rate limit, `POST /api/tts`).
-   - Sửa các công thức kỹ thuật hiện có (`calcBattery`, `calcBatteryPack`, `calcVoltageDrop`, guard NaN/Infinity).
-   - Viết và chạy toàn bộ unit + regression + security tests cho Phase 1.
+1. Chủ dự án kiểm tra thực tế trên iPhone (Safari PWA) & Android (Chrome PWA) để đóng 2 mục `UNVERIFIED`.
+2. Khi được cho phép triển khai Cloud, thiết lập secrets theo `.env.example` và chạy `.\deploy-cloudflare.ps1`.
+3. Đề xuất tương lai (**Phase 5 — chỉ triển khai khi được yêu cầu**): Cloudflare Durable Objects cho strict multi-device sync, gói minify/HTTP2 tùy chọn cho Mobile 4G, mở rộng Knowledge Base theo từng chuyên đề có kiểm chứng, xuất báo cáo PDF/Markdown cho đồ án & phiếu sửa chữa.
 
-## 10. Hướng dẫn tiếp tục cho AI Agent khác
+## 9. Hướng dẫn tiếp tục dành cho AI Agent khác
 
-Đọc `PROJECT_STATE.md` → `docs/KNOWN_ISSUES.md` → `docs/ROADMAP.md`. Luôn chạy `. .\setup-env.ps1` trước khi gọi `node`/`npm.cmd`. Khi chạy E2E trên Windows, khởi chạy `server.py` với `PORT=8765` trong cùng phiên hoặc tiến trình nền ngoài sandbox.
+Khi tiếp quản dự án, đọc theo đúng thứ tự:
+1. `PROJECT_STATE.md`
+2. `AGENTS.md`
+3. `docs/ARCHITECTURE.md`
+4. `docs/KNOWN_ISSUES.md`
+
+Luôn chạy `. .\setup-env.ps1` trước khi gọi `node`/`npm.cmd`. Không đụng vào `Web-Development-Toolkit/`, `web-bantin-chatgpt.zip`, `.data/`; không triển khai Phase 5 hoặc deploy production nếu chưa có yêu cầu rõ ràng của chủ dự án.

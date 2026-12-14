@@ -51,7 +51,10 @@ export function generateId(prefix = 'rec') {
 }
 
 /** Chuẩn hóa metadata đồng bộ thống nhất cho mọi bản ghi nghiệp vụ */
-export function normalizeMetadata(record, { prefix = 'rec', deviceId = getDeviceId(), now = Date.now() } = {}) {
+export function normalizeMetadata(
+  record,
+  { prefix = 'rec', deviceId = getDeviceId(), now = Date.now() } = {},
+) {
   const createdAt =
     Number.isFinite(Number(record?.createdAt)) && Number(record.createdAt) > 0
       ? Number(record.createdAt)
@@ -158,7 +161,7 @@ export class BaseRepository {
       id: existing.id,
       createdAt: existing.createdAt || existing.ts || now,
       updatedAt: Math.max(now, Number(existing.updatedAt || 0) + 1),
-      deletedAt: patch.deletedAt !== undefined ? patch.deletedAt : existing.deletedAt ?? null,
+      deletedAt: patch.deletedAt !== undefined ? patch.deletedAt : (existing.deletedAt ?? null),
       revision: (Number(existing.revision) || 1) + 1,
       deviceId,
     };

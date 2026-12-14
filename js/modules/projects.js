@@ -1,5 +1,14 @@
 // js/modules/projects.js — Project Workspace & BOM Manager (Phase 4.1 & 4.2) trên IndexedDB
-import { $, esc, safeHttpUrl, num, toast, downloadFile, normalizeVi, fmtDateTime } from '../utils.js';
+import {
+  $,
+  esc,
+  safeHttpUrl,
+  num,
+  toast,
+  downloadFile,
+  normalizeVi,
+  fmtDateTime,
+} from '../utils.js';
 import { repos } from '../storage.js';
 
 export const PROJECT_TEMPLATES = [
@@ -7,58 +16,102 @@ export const PROJECT_TEMPLATES = [
   {
     id: 'scara',
     name: 'Robot SCARA',
-    description: 'Thiết kế cơ khí, động học FK/IK, điều khiển servo & hiệu chuẩn TCP cho cánh tay Robot SCARA 4 bậc tự do.',
+    description:
+      'Thiết kế cơ khí, động học FK/IK, điều khiển servo & hiệu chuẩn TCP cho cánh tay Robot SCARA 4 bậc tự do.',
     tags: ['Robotics', 'SCARA', 'Servo'],
-    tasks: ['Tính toán không gian làm việc & FK/IK', 'Chọn hộp số & động cơ trục J1/J2/J3', 'Đấu nối tủ điện & cấu hình UNIT/DPOS', 'Hiệu chuẩn điểm gốc Home & kiểm thử độ lặp lại'],
+    tasks: [
+      'Tính toán không gian làm việc & FK/IK',
+      'Chọn hộp số & động cơ trục J1/J2/J3',
+      'Đấu nối tủ điện & cấu hình UNIT/DPOS',
+      'Hiệu chuẩn điểm gốc Home & kiểm thử độ lặp lại',
+    ],
   },
   {
     id: 'stm32-esp32',
     name: 'STM32 / ESP32 Embedded',
-    description: 'Phát triển firmware nhúng, cấu hình Clock/Timer/PWM/ADC và giao tiếp ngoại vi I2C/SPI/UART/CAN.',
+    description:
+      'Phát triển firmware nhúng, cấu hình Clock/Timer/PWM/ADC và giao tiếp ngoại vi I2C/SPI/UART/CAN.',
     tags: ['STM32', 'ESP32', 'Embedded'],
-    tasks: ['Thiết kế sơ đồ nguyên lý & PCB', 'Cấu hình Clock Tree, Timer PWM & DMA', 'Viết driver cảm biến & kiểm thử truyền thông', 'Đo dòng tiêu thụ & stress test 24h'],
+    tasks: [
+      'Thiết kế sơ đồ nguyên lý & PCB',
+      'Cấu hình Clock Tree, Timer PWM & DMA',
+      'Viết driver cảm biến & kiểm thử truyền thông',
+      'Đo dòng tiêu thụ & stress test 24h',
+    ],
   },
   {
     id: 'plc',
     name: 'PLC & Automation',
-    description: 'Tủ điện điều khiển tự động hóa PLC, cảm biến 4–20mA/0–10V, truyền thông Modbus RTU/TCP và HMI.',
+    description:
+      'Tủ điện điều khiển tự động hóa PLC, cảm biến 4–20mA/0–10V, truyền thông Modbus RTU/TCP và HMI.',
     tags: ['PLC', 'Modbus', 'Automation'],
-    tasks: ['Lập bảng I/O & địa chỉ Modbus', 'Cấu hình Analog Scaling & bảo vệ đứt dây', 'Viết chương trình Ladder/ST & interlock an toàn', 'FAT & chạy thử tải'],
+    tasks: [
+      'Lập bảng I/O & địa chỉ Modbus',
+      'Cấu hình Analog Scaling & bảo vệ đứt dây',
+      'Viết chương trình Ladder/ST & interlock an toàn',
+      'FAT & chạy thử tải',
+    ],
   },
   {
     id: 'digital-twin',
     name: 'Digital Twin',
-    description: 'Mô hình hóa bản sao số hệ thống cơ điện tử, đồng bộ telemetry thực tế và mô phỏng quỹ đạo.',
+    description:
+      'Mô hình hóa bản sao số hệ thống cơ điện tử, đồng bộ telemetry thực tế và mô phỏng quỹ đạo.',
     tags: ['DigitalTwin', 'ROS2', 'MuJoCo'],
-    tasks: ['Xuất mô hình URDF/MJCF từ CAD', 'Thiết lập cầu nối telemetry độ trễ thấp', 'Đối chiếu sai số mô phỏng vs thực nghiệm (RMSE)'],
+    tasks: [
+      'Xuất mô hình URDF/MJCF từ CAD',
+      'Thiết lập cầu nối telemetry độ trễ thấp',
+      'Đối chiếu sai số mô phỏng vs thực nghiệm (RMSE)',
+    ],
   },
   {
     id: 'repair-prj',
     name: 'Electronics Repair Project',
-    description: 'Dự án phục hồi, cải tạo hoặc phân tích ngược bo mạch điện tử công suất / thiết bị công nghiệp.',
+    description:
+      'Dự án phục hồi, cải tạo hoặc phân tích ngược bo mạch điện tử công suất / thiết bị công nghiệp.',
     tags: ['Repair', 'PowerElectronics'],
-    tasks: ['Đo nguội & vẽ lại sơ đồ khối mạch nguồn', 'Kiểm tra linh kiện công suất & mạch kích', 'Thay thế linh kiện, kiểm tra xung & chạy tải giả'],
+    tasks: [
+      'Đo nguội & vẽ lại sơ đồ khối mạch nguồn',
+      'Kiểm tra linh kiện công suất & mạch kích',
+      'Thay thế linh kiện, kiểm tra xung & chạy tải giả',
+    ],
   },
   {
     id: 'research',
     name: 'Nghiên cứu khoa học',
-    description: 'Đề tài NCKH: đặt giả thuyết, thiết kế thực nghiệm, thu thập dữ liệu, phân tích thống kê & viết bài báo.',
+    description:
+      'Đề tài NCKH: đặt giả thuyết, thiết kế thực nghiệm, thu thập dữ liệu, phân tích thống kê & viết bài báo.',
     tags: ['Research', 'Measurement'],
-    tasks: ['Tổng quan tài liệu & xác định khoảng trống nghiên cứu', 'Thiết kế mô hình thí nghiệm & quy trình đo', 'Phân tích hồi quy/RMSE & hoàn thiện bản thảo'],
+    tasks: [
+      'Tổng quan tài liệu & xác định khoảng trống nghiên cứu',
+      'Thiết kế mô hình thí nghiệm & quy trình đo',
+      'Phân tích hồi quy/RMSE & hoàn thiện bản thảo',
+    ],
   },
   {
     id: 'software',
     name: 'Dự án phần mềm kỹ thuật',
-    description: 'Phát triển ứng dụng điều khiển, giám sát SCADA/HMI, công cụ tính toán hoặc PWA kỹ thuật.',
+    description:
+      'Phát triển ứng dụng điều khiển, giám sát SCADA/HMI, công cụ tính toán hoặc PWA kỹ thuật.',
     tags: ['Software', 'HMI'],
-    tasks: ['Thiết kế kiến trúc & giao thức giao tiếp', 'Triển khai core logic & unit tests', 'Kiểm thử tích hợp & đóng gói phát hành'],
+    tasks: [
+      'Thiết kế kiến trúc & giao thức giao tiếp',
+      'Triển khai core logic & unit tests',
+      'Kiểm thử tích hợp & đóng gói phát hành',
+    ],
   },
   {
     id: 'student',
     name: 'Đồ án sinh viên',
-    description: 'Đồ án môn học / Đồ án tốt nghiệp ngành Cơ điện tử — theo dõi tiến độ, BOM linh kiện và thuyết minh.',
+    description:
+      'Đồ án môn học / Đồ án tốt nghiệp ngành Cơ điện tử — theo dõi tiến độ, BOM linh kiện và thuyết minh.',
     tags: ['ĐồÁn', 'Mechatronics'],
-    tasks: ['Duyệt đề cương & phương án thiết kế', 'Lập bảng BOM & đặt mua linh kiện', 'Chế tạo, lắp ráp & lập trình', 'Đo đạc thực nghiệm & viết báo cáo bảo vệ'],
+    tasks: [
+      'Duyệt đề cương & phương án thiết kế',
+      'Lập bảng BOM & đặt mua linh kiện',
+      'Chế tạo, lắp ráp & lập trình',
+      'Đo đạc thực nghiệm & viết báo cáo bảo vệ',
+    ],
   },
 ];
 
@@ -113,7 +166,8 @@ export function bomToCsv(items = []) {
     const s = String(v ?? '');
     return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
-  const header = 'partNumber,description,quantity,unitPrice,totalCost,supplier,purchaseStatus,stockStatus,alternativePart,datasheetUrl,purchaseUrl,notes';
+  const header =
+    'partNumber,description,quantity,unitPrice,totalCost,supplier,purchaseStatus,stockStatus,alternativePart,datasheetUrl,purchaseUrl,notes';
   const rows = items.map((it) => {
     const total = Math.round((Number(it.quantity) || 0) * (Number(it.unitPrice) || 0) * 100) / 100;
     return [
@@ -170,7 +224,9 @@ export function parseBomCsv(csvText) {
   };
 
   const firstCols = parseLine(lines[0]).map((c) => c.toLowerCase());
-  const hasHeader = firstCols.some((c) => c.includes('part') || c.includes('linh') || c.includes('qty') || c.includes('quantity'));
+  const hasHeader = firstCols.some(
+    (c) => c.includes('part') || c.includes('linh') || c.includes('qty') || c.includes('quantity'),
+  );
   const startIdx = hasHeader ? 1 : 0;
 
   const items = [];
@@ -199,8 +255,12 @@ export function parseBomCsv(csvText) {
       quantity,
       unitPrice,
       supplier: (cols[5] || '').slice(0, 160),
-      purchaseStatus: ['pending', 'ordered', 'purchased', 'cancelled'].includes(cols[6]) ? cols[6] : 'pending',
-      stockStatus: ['in_stock', 'low_stock', 'out_of_stock'].includes(cols[7]) ? cols[7] : 'out_of_stock',
+      purchaseStatus: ['pending', 'ordered', 'purchased', 'cancelled'].includes(cols[6])
+        ? cols[6]
+        : 'pending',
+      stockStatus: ['in_stock', 'low_stock', 'out_of_stock'].includes(cols[7])
+        ? cols[7]
+        : 'out_of_stock',
       alternativePart: (cols[8] || '').slice(0, 200),
       datasheetUrl: safeHttpUrl(cols[9] || ''),
       purchaseUrl: safeHttpUrl(cols[10] || ''),
@@ -232,7 +292,9 @@ function renderProjectDetail(project) {
     return `<div class="card"><div class="empty"><span class="big">📁</span>Chọn một dự án bên trái hoặc tạo dự án mới từ 9 template Cơ điện tử để quản lý nhật ký, công việc và BOM.</div></div>`;
   }
   const prjBoms = bomsCache.filter((b) => b.projectId === project.id);
-  const shownBoms = bomFilterPending ? prjBoms.filter((b) => b.purchaseStatus !== 'purchased') : prjBoms;
+  const shownBoms = bomFilterPending
+    ? prjBoms.filter((b) => b.purchaseStatus !== 'purchased')
+    : prjBoms;
   const bomSum = computeBomSummary(prjBoms);
   const tasks = Array.isArray(project.tasks) ? project.tasks : [];
   const logs = Array.isArray(project.logs) ? project.logs : [];
@@ -263,7 +325,12 @@ function renderProjectDetail(project) {
       <div class="grid-2" style="margin-bottom:12px">
         <label class="field"><span>Trạng thái</span>
           <select class="input" id="prj-edit-status">
-            ${Object.entries(STATUS_LABELS).map(([k, v]) => `<option value="${k}"${project.status === k ? ' selected' : ''}>${esc(v)}</option>`).join('')}
+            ${Object.entries(STATUS_LABELS)
+              .map(
+                ([k, v]) =>
+                  `<option value="${k}"${project.status === k ? ' selected' : ''}>${esc(v)}</option>`,
+              )
+              .join('')}
           </select>
         </label>
         <label class="field"><span>Tiến độ (%): <b class="mono" id="prj-prog-val">${Math.round(project.progress || 0)}%</b></span>
@@ -306,7 +373,8 @@ function renderProjectDetail(project) {
             ? `<ul class="list">${logs
                 .slice(0, 15)
                 .map(
-                  (l) => `<li class="list-item"><div class="body"><div class="title">${esc(l.text)}</div><div class="meta"><span class="mono">${esc(fmtDateTime(l.ts))}</span></div></div></li>`,
+                  (l) =>
+                    `<li class="list-item"><div class="body"><div class="title">${esc(l.text)}</div><div class="meta"><span class="mono">${esc(fmtDateTime(l.ts))}</span></div></div></li>`,
                 )
                 .join('')}</ul>`
             : '<div class="small muted">Chưa có nhật ký kỹ thuật.</div>'
@@ -341,8 +409,16 @@ function renderProjectDetail(project) {
           </label>
           <label class="field"><span>Trạng thái mua / Tồn kho</span>
             <div style="display:flex;gap:6px">
-              <select class="input" id="bom-pstat" aria-label="Trạng thái mua">${Object.entries(PURCHASE_LABELS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>
-              <select class="input" id="bom-sstat" aria-label="Tồn kho">${Object.entries(STOCK_LABELS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>
+              <select class="input" id="bom-pstat" aria-label="Trạng thái mua">${Object.entries(
+                PURCHASE_LABELS,
+              )
+                .map(([k, v]) => `<option value="${k}">${v}</option>`)
+                .join('')}</select>
+              <select class="input" id="bom-sstat" aria-label="Tồn kho">${Object.entries(
+                STOCK_LABELS,
+              )
+                .map(([k, v]) => `<option value="${k}">${v}</option>`)
+                .join('')}</select>
             </div>
           </label>
           <label class="field"><span>Link Datasheet / Mua hàng</span>
@@ -359,7 +435,9 @@ function renderProjectDetail(project) {
               <tbody>
                 ${shownBoms
                   .map((b) => {
-                    const line = Math.round((Number(b.quantity) || 0) * (Number(b.unitPrice) || 0) * 100) / 100;
+                    const line =
+                      Math.round((Number(b.quantity) || 0) * (Number(b.unitPrice) || 0) * 100) /
+                      100;
                     return `<tr>
                       <td>
                         <b class="mono">${esc(b.partNumber)}</b>
@@ -390,7 +468,11 @@ function renderAll() {
   const qNorm = normalizeVi(searchQuery);
   const filtered = projectsCache.filter((p) => {
     if (statusFilter !== 'all' && p.status !== statusFilter) return false;
-    if (qNorm && !normalizeVi(`${p.name} ${p.description} ${(p.tags || []).join(' ')}`).includes(qNorm)) return false;
+    if (
+      qNorm &&
+      !normalizeVi(`${p.name} ${p.description} ${(p.tags || []).join(' ')}`).includes(qNorm)
+    )
+      return false;
     return true;
   });
   const current = projectsCache.find((p) => p.id === selectedProjectId) || null;
@@ -569,7 +651,9 @@ export async function init() {
         }
         await refreshData();
         renderAll();
-        toast(`Đã nhập ${parsed.items.length} dòng BOM${parsed.errors.length ? ` (${parsed.errors.length} dòng lỗi)` : ''}`);
+        toast(
+          `Đã nhập ${parsed.items.length} dòng BOM${parsed.errors.length ? ` (${parsed.errors.length} dòng lỗi)` : ''}`,
+        );
       };
       reader.readAsText(e.target.files[0]);
       e.target.value = '';
@@ -675,14 +759,20 @@ export async function init() {
     if (arch) {
       const p = projectsCache.find((x) => x.id === arch.dataset.prjArchive);
       if (!p) return;
-      await repos.projects.update(p.id, { status: p.status === 'archived' ? 'active' : 'archived' });
+      await repos.projects.update(p.id, {
+        status: p.status === 'archived' ? 'active' : 'archived',
+      });
       await refreshData();
       renderAll();
       return;
     }
     const del = e.target.closest('[data-prj-del]');
     if (del) {
-      if (typeof window.confirm === 'function' && !window.confirm('Xác nhận xóa dự án này (tạo tombstone đồng bộ)?')) return;
+      if (
+        typeof window.confirm === 'function' &&
+        !window.confirm('Xác nhận xóa dự án này (tạo tombstone đồng bộ)?')
+      )
+        return;
       await repos.projects.softDelete(del.dataset.prjDel);
       await refreshData();
       renderAll();
@@ -694,7 +784,9 @@ export async function init() {
       const p = projectsCache.find((x) => x.id === selectedProjectId);
       const idx = Number(tt.dataset.ptaskToggle);
       const tasks = (p?.tasks || []).map((t, i) => (i === idx ? { ...t, done: !t.done } : t));
-      const donePct = tasks.length ? Math.round((tasks.filter((x) => x.done).length / tasks.length) * 100) : p.progress;
+      const donePct = tasks.length
+        ? Math.round((tasks.filter((x) => x.done).length / tasks.length) * 100)
+        : p.progress;
       await repos.projects.update(selectedProjectId, { tasks, progress: donePct });
       await refreshData();
       renderAll();

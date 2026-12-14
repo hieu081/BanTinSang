@@ -17,9 +17,19 @@ let activeCategory = 'robotics';
 let activeCalcId = 'scara-kinematics';
 let lastCopyText = '';
 
-function renderResultHtml({ title, metrics = [], steps = [], warnings = [], assumption = '', reference = '' }) {
+function renderResultHtml({
+  title,
+  metrics = [],
+  steps = [],
+  warnings = [],
+  assumption = '',
+  reference = '',
+}) {
   const warnHtml = warnings
-    .map((w) => `<div class="${/PHI THỰC TẾ|NGUY HIỂM|KỲ DỊ|CẢNH BÁO|KHÔNG KHẢ THI/i.test(w) ? 'danger-banner' : 'warn-banner'}">${esc(w)}</div>`)
+    .map(
+      (w) =>
+        `<div class="${/PHI THỰC TẾ|NGUY HIỂM|KỲ DỊ|CẢNH BÁO|KHÔNG KHẢ THI/i.test(w) ? 'danger-banner' : 'warn-banner'}">${esc(w)}</div>`,
+    )
     .join('');
   const gridHtml = metrics.length
     ? `<div class="metric-grid" style="margin-top:8px">${metrics
@@ -48,7 +58,20 @@ function renderResultHtml({ title, metrics = [], steps = [], warnings = [], assu
 }
 
 /* ---------- 2D SVG Visualizer cho Robot 2R & SCARA ---------- */
-function buildScaraSvg({ l1, l2, elbowX, elbowY, x, y, rMin, rMax, targetX = null, targetY = null, altBranch = null, isSingular = false }) {
+function buildScaraSvg({
+  l1,
+  l2,
+  elbowX,
+  elbowY,
+  x,
+  y,
+  rMin,
+  rMax,
+  targetX = null,
+  targetY = null,
+  altBranch = null,
+  isSingular = false,
+}) {
   const size = 340;
   const cx = size / 2;
   const cy = size / 2;
@@ -356,7 +379,9 @@ function renderCalculatorBody(calcId) {
         <div class="grid-2">
           <label class="field"><span>Preset dải Raw PLC</span>
             <select class="input" id="f-preset">
-              ${Object.entries(plc.PLC_RAW_PRESETS).map(([k, v]) => `<option value="${k}">${esc(v.label)}</option>`).join('')}
+              ${Object.entries(plc.PLC_RAW_PRESETS)
+                .map(([k, v]) => `<option value="${k}">${esc(v.label)}</option>`)
+                .join('')}
             </select>
           </label>
           <label class="field"><span>Loại tín hiệu</span>
@@ -563,8 +588,16 @@ function evaluateActiveCalculator() {
           { label: 'TCP Y', value: `${res.y.toFixed(2)} mm`, color: 'cyan' },
           { label: 'TCP Z', value: `${res.z.toFixed(2)} mm`, color: 'green' },
           { label: 'Bán kính r', value: `${res.r.toFixed(2)} mm` },
-          { label: 'det(J)', value: `${res.detJ.toFixed(1)} mm²`, color: res.isSingular ? 'red' : 'green' },
-          { label: 'Trạng thái', value: res.isSingular ? 'KỲ DỊ' : res.withinLimits ? 'Hợp lệ' : 'Vượt khớp', color: res.isSingular || !res.withinLimits ? 'red' : 'green' },
+          {
+            label: 'det(J)',
+            value: `${res.detJ.toFixed(1)} mm²`,
+            color: res.isSingular ? 'red' : 'green',
+          },
+          {
+            label: 'Trạng thái',
+            value: res.isSingular ? 'KỲ DỊ' : res.withinLimits ? 'Hợp lệ' : 'Vượt khớp',
+            color: res.isSingular || !res.withinLimits ? 'red' : 'green',
+          },
         ],
         steps: res.steps,
         warnings: res.warnings,
@@ -578,21 +611,58 @@ function evaluateActiveCalculator() {
       const branchSel = $('#sc-branch')?.value || 'elbow_down';
       const res = robotics.scaraIK({ ...common, x: tx, y: ty, z: tz });
       if (!res.reachable || res.error) {
-        $('#sc-svg-wrap').innerHTML = buildScaraSvg({ l1: l1 || 250, l2: l2 || 200, elbowX: l1 || 250, elbowY: 0, x: (l1 || 250) + (l2 || 200), y: 0, rMin: Math.abs((l1 || 250) - (l2 || 200)), rMax: (l1 || 250) + (l2 || 200), targetX: Number.isFinite(tx) ? tx : null, targetY: Number.isFinite(ty) ? ty : null, isSingular: true });
+        $('#sc-svg-wrap').innerHTML = buildScaraSvg({
+          l1: l1 || 250,
+          l2: l2 || 200,
+          elbowX: l1 || 250,
+          elbowY: 0,
+          x: (l1 || 250) + (l2 || 200),
+          y: 0,
+          rMin: Math.abs((l1 || 250) - (l2 || 200)),
+          rMax: (l1 || 250) + (l2 || 200),
+          targetX: Number.isFinite(tx) ? tx : null,
+          targetY: Number.isFinite(ty) ? ty : null,
+          isSingular: true,
+        });
         out.innerHTML = `<div class="danger-banner">${esc(res.error)}</div>`;
         return;
       }
       const chosen = branchSel === 'elbow_up' ? res.elbowUp : res.elbowDown;
       const alt = branchSel === 'elbow_up' ? res.elbowDown : res.elbowUp;
-      $('#sc-svg-wrap').innerHTML = buildScaraSvg({ l1, l2, elbowX: chosen.elbowX, elbowY: chosen.elbowY, x: tx, y: ty, rMin: res.rMin, rMax: res.rMax, targetX: tx, targetY: ty, altBranch: alt, isSingular: chosen.isSingular });
+      $('#sc-svg-wrap').innerHTML = buildScaraSvg({
+        l1,
+        l2,
+        elbowX: chosen.elbowX,
+        elbowY: chosen.elbowY,
+        x: tx,
+        y: ty,
+        rMin: res.rMin,
+        rMax: res.rMax,
+        targetX: tx,
+        targetY: ty,
+        altBranch: alt,
+        isSingular: chosen.isSingular,
+      });
       lastCalcSummary = `IK (${chosen.branch}) J1=${chosen.j1Deg.toFixed(1)}° J2=${chosen.j2Deg.toFixed(1)}°`;
       out.innerHTML = renderResultHtml({
         title,
         metrics: [
-          { label: 'Elbow-Down (J1, J2)', value: `${res.elbowDown.j1Deg.toFixed(2)}°, ${res.elbowDown.j2Deg.toFixed(2)}°`, color: res.elbowDown.withinLimits ? 'cyan' : 'red' },
-          { label: 'Elbow-Up (J1, J2)', value: `${res.elbowUp.j1Deg.toFixed(2)}°, ${res.elbowUp.j2Deg.toFixed(2)}°`, color: res.elbowUp.withinLimits ? 'purple' : 'red' },
+          {
+            label: 'Elbow-Down (J1, J2)',
+            value: `${res.elbowDown.j1Deg.toFixed(2)}°, ${res.elbowDown.j2Deg.toFixed(2)}°`,
+            color: res.elbowDown.withinLimits ? 'cyan' : 'red',
+          },
+          {
+            label: 'Elbow-Up (J1, J2)',
+            value: `${res.elbowUp.j1Deg.toFixed(2)}°, ${res.elbowUp.j2Deg.toFixed(2)}°`,
+            color: res.elbowUp.withinLimits ? 'purple' : 'red',
+          },
           { label: 'Hành trình J3', value: `${chosen.j3Mm.toFixed(2)} mm` },
-          { label: 'det(J)', value: `${chosen.detJ.toFixed(1)} mm²`, color: chosen.isSingular ? 'red' : 'green' },
+          {
+            label: 'det(J)',
+            value: `${chosen.detJ.toFixed(1)} mm²`,
+            color: chosen.isSingular ? 'red' : 'green',
+          },
         ],
         steps: res.steps,
         warnings: res.warnings,
@@ -617,13 +687,19 @@ function evaluateActiveCalculator() {
       lastCalcSummary = `Rs=${res.rSeries.toPrecision(4)}Ω, Rp=${res.rParallel.toPrecision(4)}Ω`;
     }
   } else if (activeCalcId === 'elec-cap') {
-    res = elec.calcCapacitance({ values: $('#f-vals')?.value, voltageV: num($('#f-v')?.value) || 0, freqHz: num($('#f-hz')?.value) || 0 });
+    res = elec.calcCapacitance({
+      values: $('#f-vals')?.value,
+      voltageV: num($('#f-v')?.value) || 0,
+      freqHz: num($('#f-hz')?.value) || 0,
+    });
     if (!res.error) {
       metrics = [
         { label: 'Song song C_p', value: `${res.cParallelUf.toPrecision(4)} µF`, color: 'cyan' },
         { label: 'Nối tiếp C_s', value: `${res.cSeriesUf.toPrecision(4)} µF`, color: 'green' },
         { label: 'Năng lượng ½CV²', value: `${res.energyJ.toPrecision(4)} J` },
-        ...(res.xcParOhm !== null ? [{ label: 'Dung kháng X_c', value: `${res.xcParOhm.toPrecision(4)} Ω` }] : []),
+        ...(res.xcParOhm !== null
+          ? [{ label: 'Dung kháng X_c', value: `${res.xcParOhm.toPrecision(4)} Ω` }]
+          : []),
       ];
       lastCalcSummary = `Cp=${res.cParallelUf.toPrecision(4)}µF, E=${res.energyJ.toPrecision(3)}J`;
     }
@@ -638,7 +714,12 @@ function evaluateActiveCalculator() {
       lastCalcSummary = `τ=${res.tauMs.toPrecision(3)}ms, fc=${res.fcHz.toPrecision(4)}Hz`;
     }
   } else if (activeCalcId === 'elec-power') {
-    res = elec.calcElectricalPower({ mode: $('#f-mode')?.value, voltageV: num($('#f-v')?.value), currentA: num($('#f-i')?.value), pf: num($('#f-pf')?.value) });
+    res = elec.calcElectricalPower({
+      mode: $('#f-mode')?.value,
+      voltageV: num($('#f-v')?.value),
+      currentA: num($('#f-i')?.value),
+      pf: num($('#f-pf')?.value),
+    });
     if (!res.error) {
       metrics = [
         { label: 'Công suất thực P', value: `${res.activeW.toFixed(1)} W`, color: 'green' },
@@ -648,7 +729,12 @@ function evaluateActiveCalculator() {
       lastCalcSummary = `P=${res.activeW.toFixed(1)}W, S=${res.apparentVA.toFixed(1)}VA`;
     }
   } else if (activeCalcId === 'elec-runtime') {
-    res = elec.calcBatteryRuntime({ capacityMah: num($('#f-cap')?.value), loadMa: num($('#f-load')?.value), efficiencyPct: num($('#f-eff')?.value), dodPct: num($('#f-dod')?.value) });
+    res = elec.calcBatteryRuntime({
+      capacityMah: num($('#f-cap')?.value),
+      loadMa: num($('#f-load')?.value),
+      efficiencyPct: num($('#f-eff')?.value),
+      dodPct: num($('#f-dod')?.value),
+    });
     if (!res.error) {
       metrics = [
         { label: 'Thời gian chạy', value: `${res.hours.toFixed(2)} giờ`, color: 'green' },
@@ -658,7 +744,12 @@ function evaluateActiveCalculator() {
       lastCalcSummary = `Runtime ≈ ${res.hours.toFixed(2)}h (${res.cRate.toFixed(2)}C)`;
     }
   } else if (activeCalcId === 'elec-adcdac') {
-    res = elec.calcAdcDac({ bits: num($('#f-bits')?.value), vRef: num($('#f-vref')?.value), rawCode: $('#f-raw')?.value, vInput: $('#f-vin')?.value });
+    res = elec.calcAdcDac({
+      bits: num($('#f-bits')?.value),
+      vRef: num($('#f-vref')?.value),
+      rawCode: $('#f-raw')?.value,
+      vInput: $('#f-vin')?.value,
+    });
     if (!res.error) {
       metrics = [
         { label: 'V_LSB (endpoint)', value: `${res.lsbEndpointMv.toFixed(4)} mV`, color: 'cyan' },
@@ -681,18 +772,34 @@ function evaluateActiveCalculator() {
       lastCalcSummary = `f=${res.freqHz.toPrecision(4)}Hz, T=${res.periodUs.toPrecision(4)}µs`;
     }
   } else if (activeCalcId === 'elec-dcdc') {
-    res = elec.calcPowerConverter({ topology: $('#f-top')?.value, vIn: num($('#f-vin')?.value), vOut: num($('#f-vout')?.value), iOutA: num($('#f-iout')?.value), fSwKhz: num($('#f-fsw')?.value), effPct: num($('#f-eff')?.value) });
+    res = elec.calcPowerConverter({
+      topology: $('#f-top')?.value,
+      vIn: num($('#f-vin')?.value),
+      vOut: num($('#f-vout')?.value),
+      iOutA: num($('#f-iout')?.value),
+      fSwKhz: num($('#f-fsw')?.value),
+      effPct: num($('#f-eff')?.value),
+    });
     if (!res.error) {
       metrics = [
         { label: 'Duty Cycle D', value: `${res.dutyPct.toFixed(2)} %`, color: 'cyan' },
-        { label: 'Cuộn cảm L tối thiểu', value: `${res.inductanceUh.toFixed(1)} µH`, color: 'green' },
+        {
+          label: 'Cuộn cảm L tối thiểu',
+          value: `${res.inductanceUh.toFixed(1)} µH`,
+          color: 'green',
+        },
         { label: 'I_peak cuộn cảm', value: `${res.iPeakA.toFixed(2)} A` },
         { label: 'Dòng vào TB', value: `${res.iInAvgA.toFixed(2)} A` },
       ];
       lastCalcSummary = `${res.topology} D=${res.dutyPct.toFixed(1)}%, L=${res.inductanceUh.toFixed(1)}µH`;
     }
   } else if (activeCalcId === 'elec-xfmr') {
-    res = elec.calcTransformer({ v1: num($('#f-v1')?.value), v2: num($('#f-v2')?.value), i2: num($('#f-i2')?.value) || 0, z2: num($('#f-z2')?.value) || 0 });
+    res = elec.calcTransformer({
+      v1: num($('#f-v1')?.value),
+      v2: num($('#f-v2')?.value),
+      i2: num($('#f-i2')?.value) || 0,
+      z2: num($('#f-z2')?.value) || 0,
+    });
     if (!res.error) {
       metrics = [
         { label: 'Tỷ số N1/N2', value: res.turnsRatio.toPrecision(4), color: 'cyan' },
@@ -703,7 +810,11 @@ function evaluateActiveCalculator() {
       lastCalcSummary = `a=${res.turnsRatio.toPrecision(3)}, I1=${res.i1.toPrecision(3)}A`;
     }
   } else if (activeCalcId === 'encoder-motion') {
-    res = motion.calcEncoderPro({ ppr: num($('#f-ppr')?.value), quadMode: Number($('#f-quad')?.value), rpm: num($('#f-rpm')?.value) });
+    res = motion.calcEncoderPro({
+      ppr: num($('#f-ppr')?.value),
+      quadMode: Number($('#f-quad')?.value),
+      rpm: num($('#f-rpm')?.value),
+    });
     if (!res.error) {
       metrics = [
         { label: 'CPR (xung/vòng)', value: String(res.cpr), color: 'cyan' },
@@ -714,7 +825,14 @@ function evaluateActiveCalculator() {
       lastCalcSummary = `CPR=${res.cpr}, f=${(res.freqHz / 1000).toFixed(1)}kHz`;
     }
   } else if (activeCalcId === 'servo-gear') {
-    res = motion.calcServoGearbox({ encoderPpr: num($('#f-ppr')?.value), gearNum: num($('#f-gn')?.value), gearDen: num($('#f-gd')?.value), mechGearRatio: num($('#f-i')?.value), motorRpm: num($('#f-rpm')?.value), motorTorqueNm: num($('#f-tq')?.value) });
+    res = motion.calcServoGearbox({
+      encoderPpr: num($('#f-ppr')?.value),
+      gearNum: num($('#f-gn')?.value),
+      gearDen: num($('#f-gd')?.value),
+      mechGearRatio: num($('#f-i')?.value),
+      motorRpm: num($('#f-rpm')?.value),
+      motorTorqueNm: num($('#f-tq')?.value),
+    });
     if (!res.error) {
       metrics = [
         { label: 'Xung/vòng đầu ra', value: res.cmdPulsesPerOutputRev.toFixed(0), color: 'cyan' },
@@ -725,10 +843,21 @@ function evaluateActiveCalculator() {
       lastCalcSummary = `Out=${res.outputRpm.toFixed(1)}RPM, T=${res.outputTorqueNm.toFixed(2)}Nm`;
     }
   } else if (activeCalcId === 'linear-drive') {
-    res = motion.calcLinearDrive({ type: $('#f-type')?.value, motorRpm: num($('#f-rpm')?.value), leadMm: num($('#f-lead')?.value), pulleyTeeth: num($('#f-teeth')?.value), motorTorqueNm: num($('#f-tq')?.value), efficiencyPct: num($('#f-eff')?.value) });
+    res = motion.calcLinearDrive({
+      type: $('#f-type')?.value,
+      motorRpm: num($('#f-rpm')?.value),
+      leadMm: num($('#f-lead')?.value),
+      pulleyTeeth: num($('#f-teeth')?.value),
+      motorTorqueNm: num($('#f-tq')?.value),
+      efficiencyPct: num($('#f-eff')?.value),
+    });
     if (!res.error) {
       metrics = [
-        { label: 'Vận tốc tuyến tính', value: `${res.linearSpeedMmS.toFixed(2)} mm/s`, color: 'cyan' },
+        {
+          label: 'Vận tốc tuyến tính',
+          value: `${res.linearSpeedMmS.toFixed(2)} mm/s`,
+          color: 'cyan',
+        },
         { label: 'Lực đẩy F', value: `${res.thrustN.toFixed(1)} N`, color: 'green' },
         { label: 'Lực đẩy (kgf)', value: `${res.thrustKgf.toFixed(1)} kgf` },
         { label: 'Hành trình/vòng', value: `${res.mmPerShaftRev.toFixed(2)} mm` },
@@ -753,38 +882,77 @@ function evaluateActiveCalculator() {
       metrics = [
         { label: 'UNITS (xung/đơn vị)', value: res.unitsParam.toFixed(4), color: 'cyan' },
         { label: 'DPOS hiện tại', value: res.dposFromPulses.toFixed(4), color: 'green' },
-        ...(res.pulsesForTarget !== null ? [{ label: 'Xung tới mục tiêu', value: `${Math.round(res.pulsesForTarget)} xung` }] : []),
-        ...(res.calibratedUnits !== null ? [{ label: 'UNITS sau hiệu chuẩn', value: res.calibratedUnits.toFixed(4), color: 'amber' }] : []),
+        ...(res.pulsesForTarget !== null
+          ? [{ label: 'Xung tới mục tiêu', value: `${Math.round(res.pulsesForTarget)} xung` }]
+          : []),
+        ...(res.calibratedUnits !== null
+          ? [
+              {
+                label: 'UNITS sau hiệu chuẩn',
+                value: res.calibratedUnits.toFixed(4),
+                color: 'amber',
+              },
+            ]
+          : []),
       ];
       lastCalcSummary = `UNITS=${res.unitsParam.toFixed(2)}, DPOS=${res.dposFromPulses.toFixed(2)}`;
     }
   } else if (activeCalcId === 'motion-profile') {
-    res = motion.calcTrapezoidalProfile({ distance: num($('#f-dist')?.value), vMax: num($('#f-vmax')?.value), accel: num($('#f-acc')?.value) });
+    res = motion.calcTrapezoidalProfile({
+      distance: num($('#f-dist')?.value),
+      vMax: num($('#f-vmax')?.value),
+      accel: num($('#f-acc')?.value),
+    });
     if (!res.error) {
       metrics = [
-        { label: 'Dạng quỹ đạo', value: res.shape === 'triangular' ? 'Tam giác' : 'Hình thang', color: 'cyan' },
+        {
+          label: 'Dạng quỹ đạo',
+          value: res.shape === 'triangular' ? 'Tam giác' : 'Hình thang',
+          color: 'cyan',
+        },
         { label: 'Tổng thời gian T', value: `${res.tTotal.toFixed(3)} s`, color: 'green' },
         { label: 'v_peak thực tế', value: `${res.vPeak.toFixed(2)} đv/s` },
-        { label: 't_acc / t_cruise', value: `${res.tAcc.toFixed(3)}s / ${res.tCruise.toFixed(3)}s` },
+        {
+          label: 't_acc / t_cruise',
+          value: `${res.tAcc.toFixed(3)}s / ${res.tCruise.toFixed(3)}s`,
+        },
       ];
       lastCalcSummary = `${res.shape} T=${res.tTotal.toFixed(3)}s`;
     }
   } else if (activeCalcId === 'plc-analog') {
-    res = plc.calcAnalogScaling({ rawVal: num($('#f-raw')?.value), rawMin: num($('#f-rmin')?.value), rawMax: num($('#f-rmax')?.value), engMin: num($('#f-emin')?.value), engMax: num($('#f-emax')?.value), signalType: $('#f-sig')?.value });
+    res = plc.calcAnalogScaling({
+      rawVal: num($('#f-raw')?.value),
+      rawMin: num($('#f-rmin')?.value),
+      rawMax: num($('#f-rmax')?.value),
+      engMin: num($('#f-emin')?.value),
+      engMax: num($('#f-emax')?.value),
+      signalType: $('#f-sig')?.value,
+    });
     if (!res.error) {
       metrics = [
         { label: 'Giá trị kỹ thuật', value: res.engVal.toFixed(3), color: 'green' },
         { label: 'Phần trăm dải', value: `${res.pct.toFixed(2)} %`, color: 'cyan' },
-        ...(res.signalVal !== null ? [{ label: 'Tín hiệu vật lý', value: `${res.signalVal.toFixed(3)} ${res.signalUnit}` }] : []),
+        ...(res.signalVal !== null
+          ? [{ label: 'Tín hiệu vật lý', value: `${res.signalVal.toFixed(3)} ${res.signalUnit}` }]
+          : []),
       ];
       lastCalcSummary = `Eng=${res.engVal.toFixed(2)} (${res.pct.toFixed(1)}%)`;
     }
   } else if (activeCalcId === 'plc-timing') {
-    res = plc.calcPlcTiming({ scanMs: num($('#f-scan')?.value), preset: num($('#f-pre')?.value), timebaseMs: num($('#f-tb')?.value), inputFreqHz: num($('#f-hz')?.value) || 0 });
+    res = plc.calcPlcTiming({
+      scanMs: num($('#f-scan')?.value),
+      preset: num($('#f-pre')?.value),
+      timebaseMs: num($('#f-tb')?.value),
+      inputFreqHz: num($('#f-hz')?.value) || 0,
+    });
     if (!res.error) {
       metrics = [
         { label: 'Thời gian Timer', value: `${res.timerTotalS.toFixed(3)} s`, color: 'cyan' },
-        { label: 'f_max ngõ vào thường', value: `${res.maxStandardInputHz.toFixed(1)} Hz`, color: 'green' },
+        {
+          label: 'f_max ngõ vào thường',
+          value: `${res.maxStandardInputHz.toFixed(1)} Hz`,
+          color: 'green',
+        },
         { label: 'Độ trễ I/O xấu nhất', value: `${res.worstCaseLatencyMs.toFixed(1)} ms` },
       ];
       lastCalcSummary = `Timer=${res.timerTotalS.toFixed(2)}s, f_max=${res.maxStandardInputHz.toFixed(0)}Hz`;
@@ -801,7 +969,10 @@ function evaluateActiveCalculator() {
         { label: 'Truyền Lo → Hi', value: crcRes.wireOrderHex, color: 'green' },
         ...(!regRes.error
           ? [
-              { label: `Thanh ghi ${regRes.address}`, value: `${regRes.fcRead} · Offset ${regRes.protocolOffsetDec} (${regRes.protocolOffsetHex})` },
+              {
+                label: `Thanh ghi ${regRes.address}`,
+                value: `${regRes.fcRead} · Offset ${regRes.protocolOffsetDec} (${regRes.protocolOffsetHex})`,
+              },
             ]
           : []),
       ];
@@ -829,7 +1000,9 @@ function evaluateActiveCalculator() {
       metrics = [
         { label: 'IEEE-754 Hex', value: fRes.hex, color: 'cyan' },
         { label: 'Word Hi / Lo', value: `${fRes.wordHi} / ${fRes.wordLo}` },
-        ...(!eRes.error ? [{ label: 'CDAB (Word Swap)', value: eRes.CDAB.float32.toPrecision(5), color: 'green' }] : []),
+        ...(!eRes.error
+          ? [{ label: 'CDAB (Word Swap)', value: eRes.CDAB.float32.toPrecision(5), color: 'green' }]
+          : []),
       ];
       lastCalcSummary = `${fRes.float32} -> ${fRes.hex}`;
     }
@@ -849,7 +1022,10 @@ function evaluateActiveCalculator() {
         { label: 'Tốc độ đồng bộ n_s', value: `${res.syncRpm.toFixed(0)} RPM`, color: 'cyan' },
         { label: 'Độ trượt Slip', value: `${res.slipPct.toFixed(2)} %` },
         { label: 'Mô-men trục Motor', value: `${res.torqueNm.toFixed(2)} N·m`, color: 'green' },
-        { label: 'Đầu ra hộp số', value: `${res.gearOutRpm.toFixed(1)} RPM · ${res.gearOutTorqueNm.toFixed(1)} N·m` },
+        {
+          label: 'Đầu ra hộp số',
+          value: `${res.gearOutRpm.toFixed(1)} RPM · ${res.gearOutTorqueNm.toFixed(1)} N·m`,
+        },
       ];
       lastCalcSummary = `ns=${res.syncRpm}RPM, s=${res.slipPct.toFixed(1)}%, T=${res.torqueNm.toFixed(2)}Nm`;
     }
@@ -873,16 +1049,32 @@ function evaluateActiveCalculator() {
       res = meas.calcStatistics(rows.flat(), { referenceValue: $('#f-ref')?.value || null });
       if (!res.error) {
         metrics = [
-          { label: 'Mean / Median', value: `${res.mean.toPrecision(5)} / ${res.median.toPrecision(5)}`, color: 'cyan' },
-          { label: 'StdDev Mẫu s (n-1)', value: res.sampleStdDev !== null ? res.sampleStdDev.toPrecision(4) : '—', color: 'green' },
+          {
+            label: 'Mean / Median',
+            value: `${res.mean.toPrecision(5)} / ${res.median.toPrecision(5)}`,
+            color: 'cyan',
+          },
+          {
+            label: 'StdDev Mẫu s (n-1)',
+            value: res.sampleStdDev !== null ? res.sampleStdDev.toPrecision(4) : '—',
+            color: 'green',
+          },
           { label: 'StdDev Tổng thể σ (n)', value: res.popStdDev.toPrecision(4) },
-          { label: 'Repeatability (±3s)', value: res.repeatability3s !== null ? `±${res.repeatability3s.toPrecision(4)}` : '—' },
+          {
+            label: 'Repeatability (±3s)',
+            value: res.repeatability3s !== null ? `±${res.repeatability3s.toPrecision(4)}` : '—',
+          },
         ];
         lastCalcSummary = `Mean=${res.mean.toPrecision(4)}, s=${res.sampleStdDev?.toPrecision(3) ?? '—'}`;
       }
     }
   } else if (activeCalcId === 'cnc-speed') {
-    res = cnc.calcCncMachining({ diameterMm: num($('#f-d')?.value), cuttingSpeedMMin: num($('#f-vc')?.value), flutes: num($('#f-z')?.value), chipLoadMm: num($('#f-fz')?.value) });
+    res = cnc.calcCncMachining({
+      diameterMm: num($('#f-d')?.value),
+      cuttingSpeedMMin: num($('#f-vc')?.value),
+      flutes: num($('#f-z')?.value),
+      chipLoadMm: num($('#f-fz')?.value),
+    });
     if (!res.error) {
       metrics = [
         { label: 'Spindle RPM', value: `${Math.round(res.spindleRpm)} RPM`, color: 'cyan' },
@@ -892,7 +1084,12 @@ function evaluateActiveCalculator() {
       lastCalcSummary = `n=${Math.round(res.spindleRpm)}RPM, F=${res.feedRateMmMin.toFixed(0)}mm/min`;
     }
   } else if (activeCalcId === 'mech-ratio') {
-    res = cnc.calcMechRatio({ driverSize: num($('#f-z1')?.value), drivenSize: num($('#f-z2')?.value), inputRpm: num($('#f-rpm')?.value), inputTorqueNm: num($('#f-tq')?.value) });
+    res = cnc.calcMechRatio({
+      driverSize: num($('#f-z1')?.value),
+      drivenSize: num($('#f-z2')?.value),
+      inputRpm: num($('#f-rpm')?.value),
+      inputTorqueNm: num($('#f-tq')?.value),
+    });
     if (!res.error) {
       metrics = [
         { label: 'Tỷ số truyền i', value: `${res.ratio.toFixed(3)} : 1`, color: 'cyan' },
@@ -902,32 +1099,66 @@ function evaluateActiveCalculator() {
       lastCalcSummary = `i=${res.ratio.toFixed(2)}, out=${res.outputRpm.toFixed(1)}RPM`;
     }
   } else if (activeCalcId === 'stm32-timer') {
-    res = emb.calcStm32Timer({ pclkMhz: num($('#f-pclk')?.value), apbPrescaler: Number($('#f-apb')?.value), targetHz: num($('#f-hz')?.value), dutyPct: num($('#f-duty')?.value) });
+    res = emb.calcStm32Timer({
+      pclkMhz: num($('#f-pclk')?.value),
+      apbPrescaler: Number($('#f-apb')?.value),
+      targetHz: num($('#f-hz')?.value),
+      dutyPct: num($('#f-duty')?.value),
+    });
     if (!res.error) {
       metrics = [
         { label: 'f_TIM_CLK', value: `${res.timClkMhz} MHz`, color: 'cyan' },
         { label: 'PSC / ARR', value: `${res.psc} / ${res.arr}`, color: 'green' },
         { label: 'CCR (Duty)', value: `${res.ccr} (${res.actualDutyPct.toFixed(1)}%)` },
-        { label: 'f thực / Sai số', value: `${res.fActual.toFixed(1)} Hz (${res.errPct.toFixed(3)}%)` },
+        {
+          label: 'f thực / Sai số',
+          value: `${res.fActual.toFixed(1)} Hz (${res.errPct.toFixed(3)}%)`,
+        },
       ];
       lastCalcSummary = `PSC=${res.psc}, ARR=${res.arr}, f=${res.fActual.toFixed(0)}Hz`;
     }
   } else if (activeCalcId === 'emb-comm') {
-    const uRes = emb.calcUartBaud({ periphClkMhz: num($('#f-uclk')?.value), baudRate: num($('#f-baud')?.value) });
+    const uRes = emb.calcUartBaud({
+      periphClkMhz: num($('#f-uclk')?.value),
+      baudRate: num($('#f-baud')?.value),
+    });
     const iRes = emb.calcI2cAddress($('#f-i2c')?.value);
-    const sRes = emb.calcSpiClock({ pclkMhz: num($('#f-sclk')?.value), prescaler: Number($('#f-sdiv')?.value) });
-    const eRes = emb.calcEsp32Ledc({ resolutionBits: num($('#f-ebits')?.value), targetHz: num($('#f-ehz')?.value) });
+    const sRes = emb.calcSpiClock({
+      pclkMhz: num($('#f-sclk')?.value),
+      prescaler: Number($('#f-sdiv')?.value),
+    });
+    const eRes = emb.calcEsp32Ledc({
+      resolutionBits: num($('#f-ebits')?.value),
+      targetHz: num($('#f-ehz')?.value),
+    });
     res = {
-      steps: [...(uRes.steps || []), ...(iRes.steps || []), ...(sRes.steps || []), ...(eRes.steps || [])],
+      steps: [
+        ...(uRes.steps || []),
+        ...(iRes.steps || []),
+        ...(sRes.steps || []),
+        ...(eRes.steps || []),
+      ],
       warnings: [...(uRes.warnings || []), ...(iRes.warnings || []), ...(eRes.warnings || [])],
       assumption: 'Tổng hợp nhanh tham số giao tiếp & định thời cho STM32 / ESP32.',
       reference: 'ST RM0008 / RM0090; NXP UM10204; Espressif ESP-IDF LEDC',
     };
     metrics = [
-      { label: 'UART BRR / Sai số', value: uRes.error ? 'Lỗi' : `${uRes.brrHex} (${uRes.errPct.toFixed(2)}%)`, color: 'cyan' },
-      { label: 'I2C 8-bit W / R', value: iRes.error ? 'Lỗi' : `${iRes.write8Hex} / ${iRes.read8Hex}`, color: 'green' },
+      {
+        label: 'UART BRR / Sai số',
+        value: uRes.error ? 'Lỗi' : `${uRes.brrHex} (${uRes.errPct.toFixed(2)}%)`,
+        color: 'cyan',
+      },
+      {
+        label: 'I2C 8-bit W / R',
+        value: iRes.error ? 'Lỗi' : `${iRes.write8Hex} / ${iRes.read8Hex}`,
+        color: 'green',
+      },
       { label: 'SPI SCK', value: sRes.error ? 'Lỗi' : `${sRes.sckMhz.toFixed(2)} MHz` },
-      { label: 'ESP32 LEDC f_max', value: eRes.error ? 'Lỗi' : `${(eRes.maxFreqHz / 1000).toFixed(1)} kHz`, color: eRes.feasible ? 'green' : 'red' },
+      {
+        label: 'ESP32 LEDC f_max',
+        value: eRes.error ? 'Lỗi' : `${(eRes.maxFreqHz / 1000).toFixed(1)} kHz`,
+        color: eRes.feasible ? 'green' : 'red',
+      },
     ];
     lastCalcSummary = `UART=${uRes.brrHex || '—'}, I2C=${iRes.write8Hex || '—'}, SPI=${sRes.sckMhz?.toFixed(1) || '—'}MHz`;
   }
@@ -937,7 +1168,8 @@ function evaluateActiveCalculator() {
     out.innerHTML = `<div class="danger-banner">${esc(res.error)}</div>`;
     return;
   }
-  const extraSvg = activeCalcId === 'meas-stats' && lastMeasReg ? buildRegressionSvg(lastMeasReg) : '';
+  const extraSvg =
+    activeCalcId === 'meas-stats' && lastMeasReg ? buildRegressionSvg(lastMeasReg) : '';
   out.innerHTML =
     renderResultHtml({
       title,
@@ -1029,7 +1261,9 @@ export function initToolsPro() {
     const smode = e.target.closest('[data-smode]');
     if (smode) {
       scaraMode = smode.dataset.smode;
-      root.querySelectorAll('#scara-mode button').forEach((b) => b.classList.toggle('active', b === smode));
+      root
+        .querySelectorAll('#scara-mode button')
+        .forEach((b) => b.classList.toggle('active', b === smode));
       const fkBox = $('#sc-fk-inputs');
       const ikBox = $('#sc-ik-inputs');
       if (fkBox) fkBox.hidden = scaraMode !== 'fk';
@@ -1040,7 +1274,11 @@ export function initToolsPro() {
     if (e.target.closest('#cp-pin-btn')) {
       const catItem = CALCULATOR_CATALOG.find((c) => c.id === activeCalcId);
       if (catItem) {
-        const pinned = togglePinTool({ id: catItem.id, name: catItem.name, category: catItem.categoryLabel });
+        const pinned = togglePinTool({
+          id: catItem.id,
+          name: catItem.name,
+          category: catItem.categoryLabel,
+        });
         toast(pinned ? '📌 Đã ghim công cụ lên Dashboard' : 'Đã bỏ ghim công cụ');
         renderStudio();
       }

@@ -18,7 +18,9 @@ export function calcStm32Timer({
     dutyPct > 100 ||
     ![1, 2, 4, 8, 16].includes(Number(apbPrescaler))
   ) {
-    return { error: 'Nhập PCLK (MHz) > 0, APB Prescaler ∈ {1,2,4,8,16}, f_PWM > 0 và Duty ∈ [0, 100]%.' };
+    return {
+      error: 'Nhập PCLK (MHz) > 0, APB Prescaler ∈ {1,2,4,8,16}, f_PWM > 0 và Duty ∈ [0, 100]%.',
+    };
   }
   // Quy tắc STM32F1/F4/L4/H7: nếu APB prescaler != 1 thì Timer Clock = 2 * PCLKx
   const timClkMhz = Number(apbPrescaler) === 1 ? pclkMhz : pclkMhz * 2;
@@ -62,14 +64,21 @@ export function calcStm32Timer({
       `f_actual = ${best.fActual.toFixed(3)} Hz (sai số ${best.errPct.toFixed(4)}%) · Độ phân giải ≈ ${best.resBits.toFixed(1)} bit`,
       `CCR cho Duty ${dutyPct}% = ${best.ccr} (Duty thực tế: ${best.actualDutyPct.toFixed(2)}%)`,
     ],
-    assumption: 'Quy tắc nhân đôi clock timer STM32 (khi APB prescaler ≠ 1). Luôn đối chiếu Clock Tree dòng MCU cụ thể trong Reference Manual / STM32CubeMX.',
+    assumption:
+      'Quy tắc nhân đôi clock timer STM32 (khi APB prescaler ≠ 1). Luôn đối chiếu Clock Tree dòng MCU cụ thể trong Reference Manual / STM32CubeMX.',
     reference: 'ST RM0008 (STM32F103) / RM0090 (STM32F4) — Clock Tree & General-Purpose Timers',
   };
 }
 
 /** 2. UART Baud Rate & Sai số xung nhịp (Oversampling 16× / 8×) */
 export function calcUartBaud({ periphClkMhz = 72, baudRate = 115200, oversampling = 16 }) {
-  if (!Number.isFinite(periphClkMhz) || periphClkMhz <= 0 || !Number.isFinite(baudRate) || baudRate <= 0 || ![8, 16].includes(Number(oversampling))) {
+  if (
+    !Number.isFinite(periphClkMhz) ||
+    periphClkMhz <= 0 ||
+    !Number.isFinite(baudRate) ||
+    baudRate <= 0 ||
+    ![8, 16].includes(Number(oversampling))
+  ) {
     return { error: 'Nhập xung nhịp ngoại vi (MHz) > 0, baud > 0 và oversampling 16× hoặc 8×.' };
   }
   const fClk = periphClkMhz * 1e6;
@@ -79,7 +88,9 @@ export function calcUartBaud({ periphClkMhz = 72, baudRate = 115200, oversamplin
   const errPct = ((actualBaud - baudRate) / baudRate) * 100;
   const warnings = [];
   if (Math.abs(errPct) > 2) {
-    warnings.push(`Sai số Baud ${errPct.toFixed(2)}% vượt ngưỡng an toàn ±2% — dễ phát sinh lỗi Framing Error!`);
+    warnings.push(
+      `Sai số Baud ${errPct.toFixed(2)}% vượt ngưỡng an toàn ±2% — dễ phát sinh lỗi Framing Error!`,
+    );
   }
   return {
     usartDivExact,
@@ -110,7 +121,9 @@ export function calcI2cAddress(hexOrDec) {
   const read8 = write8 | 1;
   const reserved = val <= 0x07 || val >= 0x78;
   const warnings = reserved
-    ? [`Địa chỉ 0x${val.toString(16).toUpperCase().padStart(2, '0')} thuộc vùng DÀNH RIÊNG (Reserved) theo chuẩn NXP UM10204!`]
+    ? [
+        `Địa chỉ 0x${val.toString(16).toUpperCase().padStart(2, '0')} thuộc vùng DÀNH RIÊNG (Reserved) theo chuẩn NXP UM10204!`,
+      ]
     : [];
   const hex2 = (n) => `0x${n.toString(16).toUpperCase().padStart(2, '0')}`;
   return {
@@ -126,7 +139,8 @@ export function calcI2cAddress(hexOrDec) {
       `Byte Ghi 8-bit (STM32 HAL I2C): (${hex2(val)} << 1) | 0 = ${hex2(write8)}`,
       `Byte Đọc 8-bit: (${hex2(val)} << 1) | 1 = ${hex2(read8)}`,
     ],
-    assumption: 'Chuẩn I2C 7-bit addressing (NXP UM10204). Lưu ý STM32 HAL yêu cầu truyền địa chỉ đã dịch trái 1 bit (8-bit)!',
+    assumption:
+      'Chuẩn I2C 7-bit addressing (NXP UM10204). Lưu ý STM32 HAL yêu cầu truyền địa chỉ đã dịch trái 1 bit (8-bit)!',
     reference: 'NXP UM10204 — I2C-bus Specification and User Manual',
   };
 }
@@ -166,7 +180,9 @@ export function calcRegisterBits({ startBit = 0, width = 1, value = 1 }) {
     !Number.isInteger(value) ||
     value < 0
   ) {
-    return { error: 'Vị trí bit ∈ [0..31], độ rộng ≥ 1 sao cho startBit + width ≤ 32, giá trị nguyên ≥ 0.' };
+    return {
+      error: 'Vị trí bit ∈ [0..31], độ rộng ≥ 1 sao cho startBit + width ≤ 32, giá trị nguyên ≥ 0.',
+    };
   }
   const maxFieldVal = width === 32 ? 0xffffffff : ((1 << width) - 1) >>> 0;
   const clamped = value & maxFieldVal;
@@ -175,7 +191,7 @@ export function calcRegisterBits({ startBit = 0, width = 1, value = 1 }) {
   const hex8 = (n) => `0x${(n >>> 0).toString(16).toUpperCase().padStart(8, '0')}`;
   return {
     maskHex: hex8(mask),
-    clearMaskHex: hex8((~mask) >>> 0),
+    clearMaskHex: hex8(~mask >>> 0),
     shiftedHex: hex8(shifted),
     cSetExpr: `REG = (REG & ~${hex8(mask)}U) | (${clamped}U << ${startBit}U);`,
     overflowed: value > maxFieldVal,
@@ -193,7 +209,9 @@ export function calcEsp32Ledc({ clkMhz = 80, resolutionBits = 10, targetHz = 200
     !Number.isFinite(targetHz) ||
     targetHz <= 0
   ) {
-    return { error: 'Xung nhịp APB (> 0 MHz), độ phân giải nguyên [1..20] bit và tần số mục tiêu > 0 Hz.' };
+    return {
+      error: 'Xung nhịp APB (> 0 MHz), độ phân giải nguyên [1..20] bit và tần số mục tiêu > 0 Hz.',
+    };
   }
   const fSrc = clkMhz * 1e6;
   const maxFreqHz = fSrc / Math.pow(2, resolutionBits);
@@ -201,7 +219,9 @@ export function calcEsp32Ledc({ clkMhz = 80, resolutionBits = 10, targetHz = 200
   const feasible = targetHz <= maxFreqHz;
   const warnings = feasible
     ? []
-    : [`KHÔNG KHẢ THI: Với ${resolutionBits}-bit @ ${clkMhz} MHz, tần số tối đa chỉ đạt ${maxFreqHz.toFixed(1)} Hz (< ${targetHz} Hz). Hãy giảm độ phân giải xuống ≤ ${Math.max(1, maxBitsForTarget)} bit!`];
+    : [
+        `KHÔNG KHẢ THI: Với ${resolutionBits}-bit @ ${clkMhz} MHz, tần số tối đa chỉ đạt ${maxFreqHz.toFixed(1)} Hz (< ${targetHz} Hz). Hãy giảm độ phân giải xuống ≤ ${Math.max(1, maxBitsForTarget)} bit!`,
+      ];
   return {
     maxFreqHz,
     maxBitsForTarget: Math.max(0, Math.min(20, maxBitsForTarget)),
@@ -213,7 +233,8 @@ export function calcEsp32Ledc({ clkMhz = 80, resolutionBits = 10, targetHz = 200
       `Độ phân giải tối đa đạt được ở ${targetHz} Hz: ${Math.max(0, Math.min(20, maxBitsForTarget))} bit`,
       `Giá trị duty tối đa (2^${resolutionBits} - 1) = ${Math.pow(2, resolutionBits) - 1}`,
     ],
-    assumption: 'ESP32 LEDC dùng nguồn APB_CLK (80 MHz chuẩn); các dòng ESP32-C3/S3 có thể cấu hình XTAL_CLK 40 MHz.',
+    assumption:
+      'ESP32 LEDC dùng nguồn APB_CLK (80 MHz chuẩn); các dòng ESP32-C3/S3 có thể cấu hình XTAL_CLK 40 MHz.',
     reference: 'Espressif ESP-IDF LEDC Driver Technical Reference',
   };
 }

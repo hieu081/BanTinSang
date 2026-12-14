@@ -810,12 +810,7 @@ function speakCurrent() {
 
   if (voiceId.startsWith('gtts-direct:')) {
     const gttsUrl = `https://translate.google.com/translate_tts?ie=UTF-8&tl=vi&client=tw-ob&q=${encodeURIComponent(cleanText.slice(0, 180))}`;
-    playBlobEntry(
-      { url: gttsUrl, sourceLabel: 'Dự phòng', warn: true },
-      cleanText,
-      my,
-      voiceId,
-    );
+    playBlobEntry({ url: gttsUrl, sourceLabel: 'Dự phòng', warn: true }, cleanText, my, voiceId);
     return;
   }
 

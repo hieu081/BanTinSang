@@ -472,8 +472,7 @@ export function saveSettings(patch) {
   for (const k of SECRET_KEYS) {
     if (k in patch) setSecret(k, patch[k]);
   }
-  const toPersist =
-    getSecretStorageMode() === 'session' ? sanitizeObjectSecrets(next) : next;
+  const toPersist = getSecretStorageMode() === 'session' ? sanitizeObjectSecrets(next) : next;
   store.set('settings', toPersist);
   window.dispatchEvent(
     new CustomEvent('settings-changed', { detail: { keys: Object.keys(patch), settings: next } }),
@@ -516,11 +515,7 @@ export function importAll(obj, { fromRemote = false } = {}) {
     if (FORBIDDEN_KEYS.has(rawKey)) continue;
     // Hỗ trợ tương thích ngược tên key cũ logs/notes -> labLog, pans -> panWiki
     const k =
-      rawKey === 'logs' || rawKey === 'notes'
-        ? 'labLog'
-        : rawKey === 'pans'
-          ? 'panWiki'
-          : rawKey;
+      rawKey === 'logs' || rawKey === 'notes' ? 'labLog' : rawKey === 'pans' ? 'panWiki' : rawKey;
     if (!ALLOWED_IMPORT_KEYS.has(k)) continue;
 
     let val;

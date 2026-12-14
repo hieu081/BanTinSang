@@ -37,13 +37,24 @@ export function classifySparkCategory(sp) {
   if (/\bservo\b|\bencoder\b|\bfoc\b|\bbldc\b/.test(hay)) return 'Servo';
   if (/\brobot\b|\bscara\b|\bkinematic\b|\bjacobian\b|\bslam\b/.test(hay)) return 'Robotics';
   if (/\bcnc\b|\bg-code\b|\bvitme\b/.test(hay)) return 'CNC';
-  if (/\bpid\b|\bkalman\b|\bdieu khien\b|\blqr\b|\bcontrol\b/.test(hay)) return 'Điều khiển tự động';
-  if (/\bmodbus\b|\brs-?485\b|\bcan\b|\bethercat\b|\bi2c\b|\bspi\b|\buart\b/.test(hay)) return 'Truyền thông công nghiệp';
-  if (/\bigbt\b|\bmosfet\b|\bnguon xung\b|\bbuck\b|\bboost\b|\bbien tan\b|\bvfd\b|\bcong suat\b/.test(hay)) return 'Điện tử công suất';
-  if (/\bsua chua\b|\bbep tu\b|\bmay han\b|\bpan\b|\bdong ho\b/.test(hay)) return 'Sửa chữa điện tử';
-  if (/\bcam bien\b|\bdo luong\b|\badc\b|\bshunt\b|\bnhieu\b|\bfilter\b/.test(hay)) return 'Đo lường';
-  if (/\bco khi\b|\btruyen dong\b|\bkhop\b|\bmo-men\b|\bkhi nen\b|\bin 3d\b/.test(hay)) return 'Cơ khí';
-  if (/\bvi dieu khien\b|\bmcu\b|\bngat\b|\bdma\b|\btimer\b|\bpwm\b/.test(hay)) return 'Vi điều khiển';
+  if (/\bpid\b|\bkalman\b|\bdieu khien\b|\blqr\b|\bcontrol\b/.test(hay))
+    return 'Điều khiển tự động';
+  if (/\bmodbus\b|\brs-?485\b|\bcan\b|\bethercat\b|\bi2c\b|\bspi\b|\buart\b/.test(hay))
+    return 'Truyền thông công nghiệp';
+  if (
+    /\bigbt\b|\bmosfet\b|\bnguon xung\b|\bbuck\b|\bboost\b|\bbien tan\b|\bvfd\b|\bcong suat\b/.test(
+      hay,
+    )
+  )
+    return 'Điện tử công suất';
+  if (/\bsua chua\b|\bbep tu\b|\bmay han\b|\bpan\b|\bdong ho\b/.test(hay))
+    return 'Sửa chữa điện tử';
+  if (/\bcam bien\b|\bdo luong\b|\badc\b|\bshunt\b|\bnhieu\b|\bfilter\b/.test(hay))
+    return 'Đo lường';
+  if (/\bco khi\b|\btruyen dong\b|\bkhop\b|\bmo-men\b|\bkhi nen\b|\bin 3d\b/.test(hay))
+    return 'Cơ khí';
+  if (/\bvi dieu khien\b|\bmcu\b|\bngat\b|\bdma\b|\btimer\b|\bpwm\b/.test(hay))
+    return 'Vi điều khiển';
   if (/\btu dong hoa\b|\bcam bien tiem can\b|\brelay\b/.test(hay)) return 'Automation';
   if (/\bnghien cuu\b|\bthong ke\b|\brmse\b/.test(hay)) return 'Phương pháp nghiên cứu khoa học';
   return 'Điện tử cơ bản';
@@ -69,7 +80,15 @@ async function refreshProgress() {
 }
 
 function getProg(sparkId) {
-  return progressMap.get(String(sparkId)) || { bookmarked: false, mastered: false, reviewCount: 0, lastReviewedAt: null, nextReviewAt: null };
+  return (
+    progressMap.get(String(sparkId)) || {
+      bookmarked: false,
+      mastered: false,
+      reviewCount: 0,
+      lastReviewedAt: null,
+      nextReviewAt: null,
+    }
+  );
 }
 
 async function upsertProgress(sparkId, patch) {
@@ -93,7 +112,8 @@ async function upsertProgress(sparkId, patch) {
 }
 
 function renderDetail(sp) {
-  if (!sp) return '<div class="card"><div class="empty">Chọn một bài kiến thức để đọc chi tiết.</div></div>';
+  if (!sp)
+    return '<div class="card"><div class="empty">Chọn một bài kiến thức để đọc chi tiết.</div></div>';
   const cat = classifySparkCategory(sp);
   const prog = getProg(sp.id);
   const due = prog.nextReviewAt && prog.nextReviewAt <= Date.now();
@@ -163,8 +183,14 @@ function renderAll() {
     if (activeLevel !== 'all' && (x.level || 'basic') !== activeLevel) return false;
     if (activeFilter === 'bookmarked' && !x.prog.bookmarked) return false;
     if (activeFilter === 'mastered' && !x.prog.mastered) return false;
-    if (activeFilter === 'due' && !(x.prog.nextReviewAt && x.prog.nextReviewAt <= now)) return false;
-    if (qNorm && !normalizeVi(`${x.title} ${x.kbCat} ${x.group} ${x.body} ${x.formula || ''} ${x.detail || ''}`).includes(qNorm)) {
+    if (activeFilter === 'due' && !(x.prog.nextReviewAt && x.prog.nextReviewAt <= now))
+      return false;
+    if (
+      qNorm &&
+      !normalizeVi(
+        `${x.title} ${x.kbCat} ${x.group} ${x.body} ${x.formula || ''} ${x.detail || ''}`,
+      ).includes(qNorm)
+    ) {
       return false;
     }
     return true;
@@ -208,7 +234,7 @@ function renderAll() {
     </div>
 
     <div class="workspace-cols sidebar-split">
-      <div class="card" style="max-height:70vh;overflow-y:auto">
+      <div class="card" style="max-height:70vh;overflow-y:auto" tabindex="0" role="region" aria-label="Danh sách bài học kiến thức">
         ${
           filtered.length
             ? `<ul class="list">${filtered

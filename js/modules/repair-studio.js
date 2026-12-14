@@ -29,14 +29,78 @@ export const DEVICE_TYPES = [
 ];
 
 export const REPAIR_CASE_LIBRARY = [
-  { cat: 'Bếp từ', brand: 'Sunhouse / Midea', errorCode: 'E0', symptom: 'Bật lên tít tít báo E0 không nhận nồi', check: 'Kiểm tra trở đồng bộ 240k–820kΩ (1W/2W), tụ cộng hưởng 0.3µF 1200V, tụ lọc 5µF 400V, IC LM339.', hv: true },
-  { cat: 'Máy hàn điện tử', brand: 'Jasic / Hồng Ký ZX7', errorCode: 'OC (Đèn đỏ)', symptom: 'Báo đèn OC không hàn được', check: 'Rút rơ-le nhiệt, đo nguội cọc hàn kiểm tra chập dàn diode D92-02, kiểm tra chân 10 Shutdown SG3525.', hv: true },
-  { cat: 'Nguồn xung', brand: 'MeanWell / Tổ ong 12V–24V', errorCode: 'NO-OUT / HICCUP', symptom: 'Nguồn nháy đèn liên tục hoặc mất áp ra', check: 'Đo tụ lọc nguồn sơ cấp 400V, kiểm tra chập diode thứ cấp, hồi tiếp TL431 + PC817 và tụ khởi động VCC IC PWM.', hv: true },
-  { cat: 'Biến tần (VFD)', brand: 'Delta VFD-M / Mitsubishi FR-D700', errorCode: 'OC / OV / LU', symptom: 'Báo quá dòng (OC) hoặc quá áp DC Bus (OV) khi giảm tốc', check: 'Kiểm tra cách điện động cơ bằng Megohmmeter, đo module IGBT/chỉnh lưu nguội, kiểm tra điện trở xả (braking resistor) và thời gian giảm tốc.', hv: true },
-  { cat: 'Servo Driver', brand: 'Panasonic MINAS / Delta ASDA', errorCode: 'AL011 / Err21', symptom: 'Lỗi mất tín hiệu Encoder hoặc lệch pha xung', check: 'Đo thông mạch cáp encoder (5V, GND, A/B/Z hoặc RS-485), kiểm tra dây chống nhiễu Shield và nguồn nuôi pin encoder tuyệt đối.', hv: true },
-  { cat: 'Máy in', brand: 'Canon LBP2900 / HP LaserJet', errorCode: 'E000 / Fuser', symptom: 'Không sấy chín mực hoặc báo lỗi cụm sấy', check: 'Đo điện trở thanh nhiệt sấy (~40–80Ω), kiểm tra cầu chì nhiệt, cảm biến nhiệt Thermistor và Triac điều khiển sấy.', hv: true },
-  { cat: 'Board điều khiển', brand: 'STM32 / ESP32 / PLC Board', errorCode: 'NO-BOOT', symptom: 'Cắm nguồn nóng chip hoặc không nạp được firmware', check: 'Đo chập rail 3.3V/5V bằng thang thông mạch trước khi cấp nguồn dòng giới hạn; kiểm tra LDO AMS1117, thạch anh và chân BOOT0/NRST.', hv: false },
-  { cat: 'Thiết bị công nghiệp', brand: 'Cảm biến / Relay / HMI', errorCode: 'COMM-ERR', symptom: 'Mất truyền thông RS-485 Modbus hoặc nhiễu tín hiệu Analog', check: 'Kiểm tra điện trở đầu cuối 120Ω, cực tính A+/B-, vòng lặp đất (ground loop) và điện áp nguồn 24VDC ổn định.', hv: false },
+  {
+    cat: 'Bếp từ',
+    brand: 'Sunhouse / Midea',
+    errorCode: 'E0',
+    symptom: 'Bật lên tít tít báo E0 không nhận nồi',
+    check:
+      'Kiểm tra trở đồng bộ 240k–820kΩ (1W/2W), tụ cộng hưởng 0.3µF 1200V, tụ lọc 5µF 400V, IC LM339.',
+    hv: true,
+  },
+  {
+    cat: 'Máy hàn điện tử',
+    brand: 'Jasic / Hồng Ký ZX7',
+    errorCode: 'OC (Đèn đỏ)',
+    symptom: 'Báo đèn OC không hàn được',
+    check:
+      'Rút rơ-le nhiệt, đo nguội cọc hàn kiểm tra chập dàn diode D92-02, kiểm tra chân 10 Shutdown SG3525.',
+    hv: true,
+  },
+  {
+    cat: 'Nguồn xung',
+    brand: 'MeanWell / Tổ ong 12V–24V',
+    errorCode: 'NO-OUT / HICCUP',
+    symptom: 'Nguồn nháy đèn liên tục hoặc mất áp ra',
+    check:
+      'Đo tụ lọc nguồn sơ cấp 400V, kiểm tra chập diode thứ cấp, hồi tiếp TL431 + PC817 và tụ khởi động VCC IC PWM.',
+    hv: true,
+  },
+  {
+    cat: 'Biến tần (VFD)',
+    brand: 'Delta VFD-M / Mitsubishi FR-D700',
+    errorCode: 'OC / OV / LU',
+    symptom: 'Báo quá dòng (OC) hoặc quá áp DC Bus (OV) khi giảm tốc',
+    check:
+      'Kiểm tra cách điện động cơ bằng Megohmmeter, đo module IGBT/chỉnh lưu nguội, kiểm tra điện trở xả (braking resistor) và thời gian giảm tốc.',
+    hv: true,
+  },
+  {
+    cat: 'Servo Driver',
+    brand: 'Panasonic MINAS / Delta ASDA',
+    errorCode: 'AL011 / Err21',
+    symptom: 'Lỗi mất tín hiệu Encoder hoặc lệch pha xung',
+    check:
+      'Đo thông mạch cáp encoder (5V, GND, A/B/Z hoặc RS-485), kiểm tra dây chống nhiễu Shield và nguồn nuôi pin encoder tuyệt đối.',
+    hv: true,
+  },
+  {
+    cat: 'Máy in',
+    brand: 'Canon LBP2900 / HP LaserJet',
+    errorCode: 'E000 / Fuser',
+    symptom: 'Không sấy chín mực hoặc báo lỗi cụm sấy',
+    check:
+      'Đo điện trở thanh nhiệt sấy (~40–80Ω), kiểm tra cầu chì nhiệt, cảm biến nhiệt Thermistor và Triac điều khiển sấy.',
+    hv: true,
+  },
+  {
+    cat: 'Board điều khiển',
+    brand: 'STM32 / ESP32 / PLC Board',
+    errorCode: 'NO-BOOT',
+    symptom: 'Cắm nguồn nóng chip hoặc không nạp được firmware',
+    check:
+      'Đo chập rail 3.3V/5V bằng thang thông mạch trước khi cấp nguồn dòng giới hạn; kiểm tra LDO AMS1117, thạch anh và chân BOOT0/NRST.',
+    hv: false,
+  },
+  {
+    cat: 'Thiết bị công nghiệp',
+    brand: 'Cảm biến / Relay / HMI',
+    errorCode: 'COMM-ERR',
+    symptom: 'Mất truyền thông RS-485 Modbus hoặc nhiễu tín hiệu Analog',
+    check:
+      'Kiểm tra điện trở đầu cuối 120Ω, cực tính A+/B-, vòng lặp đất (ground loop) và điện áp nguồn 24VDC ổn định.',
+    hv: false,
+  },
 ];
 
 let repairsCache = [];
@@ -141,7 +205,12 @@ function renderAll() {
   const qNorm = normalizeVi(searchQ);
   const filtered = repairsCache.filter((r) => {
     if (catFilter !== 'all' && r.deviceType !== catFilter) return false;
-    if (qNorm && !normalizeVi(`${r.device} ${r.brand || ''} ${r.model || ''} ${r.errorCode || ''} ${r.symptom || r.desc || ''}`).includes(qNorm)) {
+    if (
+      qNorm &&
+      !normalizeVi(
+        `${r.device} ${r.brand || ''} ${r.model || ''} ${r.errorCode || ''} ${r.symptom || r.desc || ''}`,
+      ).includes(qNorm)
+    ) {
       return false;
     }
     return true;
@@ -397,7 +466,9 @@ export async function init() {
         model: r.model || '',
         errorCode: r.errorCode || '',
         symptom: `${r.device}${r.errorCode ? ` [${r.errorCode}]` : ''}: ${r.symptom || r.desc || ''}`,
-        fix: `${r.verifiedCause || r.suspectedCause || ''} ${r.testResult ? `— ${r.testResult}` : ''}`.trim() || 'Đã sửa thành công',
+        fix:
+          `${r.verifiedCause || r.suspectedCause || ''} ${r.testResult ? `— ${r.testResult}` : ''}`.trim() ||
+          'Đã sửa thành công',
         ts: Date.now(),
       });
       await repos.repairs.update(r.id, { step: 11 });
@@ -426,7 +497,11 @@ export async function init() {
     }
     const del = e.target.closest('[data-rs-del]');
     if (del) {
-      if (typeof window.confirm === 'function' && !window.confirm('Xác nhận xóa hồ sơ sửa chữa này?')) return;
+      if (
+        typeof window.confirm === 'function' &&
+        !window.confirm('Xác nhận xóa hồ sơ sửa chữa này?')
+      )
+        return;
       await repos.repairs.softDelete(del.dataset.rsDel);
       await refreshData();
       renderAll();

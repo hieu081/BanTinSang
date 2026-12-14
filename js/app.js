@@ -5,11 +5,24 @@ import * as telemetry from './telemetry.js';
 import * as feeds from './feeds.js';
 import * as tts from './tts.js';
 import { SPARKS, dailySparkIndex } from './data/sparks.js';
-import { initCommandPalette, openCommandPalette, registerSearchCalculators } from './core/search.js';
+import {
+  initCommandPalette,
+  openCommandPalette,
+  registerSearchCalculators,
+} from './core/search.js';
 import { CALCULATOR_CATALOG } from './calculators/registry.js';
 import { initDashboard } from './modules/dashboard.js';
 
-const VALID_ROUTES = ['today', 'news', 'tools', 'projects', 'repair', 'knowledge', 'notes', 'settings'];
+const VALID_ROUTES = [
+  'today',
+  'news',
+  'tools',
+  'projects',
+  'repair',
+  'knowledge',
+  'notes',
+  'settings',
+];
 
 let toolsReady = null;
 let notesReady = null;
@@ -145,7 +158,9 @@ function ensureKnowledge(payload = {}) {
           $('#kb-quick-search')?.addEventListener('input', (e) => {
             const q = e.target.value.trim().toLowerCase();
             const matched = q
-              ? SPARKS.filter((x) => `${x.title} ${x.group} ${x.body} ${x.formula || ''}`.toLowerCase().includes(q))
+              ? SPARKS.filter((x) =>
+                  `${x.title} ${x.group} ${x.body} ${x.formula || ''}`.toLowerCase().includes(q),
+                )
               : SPARKS.slice(0, 20);
             $('#kb-quick-list').innerHTML = matched.length
               ? matched
@@ -172,7 +187,7 @@ function greetingInfo(d = new Date()) {
   const h = d.getHours();
   if (h < 11)
     return {
-      title: 'Chào buổi sáng, Kỹ sư!',
+      title: 'Chào buổi sáng!',
       sub: 'Kiểm tra telemetry môi trường, dự án & điểm tin Cơ điện tử.',
     };
   if (h < 14)
@@ -200,10 +215,8 @@ function updateClock() {
     clockEl.textContent = `${days[d.getDay()]} ${p(d.getDate())}/${p(d.getMonth() + 1)} · ${p(d.getHours())}:${p(d.getMinutes())}`;
   }
   const g = greetingInfo(d);
-  const gt = $('#greet-title');
   const gs = $('#greet-sub');
-  if (gt) gt.textContent = g.title;
-  if (gs) gs.textContent = g.sub;
+  if (gs) gs.textContent = `${g.title} · ${g.sub}`;
 }
 
 /* ---------- Đèn LED trạng thái đồng bộ & Online/Offline ---------- */
@@ -515,7 +528,9 @@ function initNavigation() {
     document.documentElement.setAttribute('data-theme', next);
     const meta = $('meta[name="theme-color"]');
     if (meta) meta.setAttribute('content', next === 'light' ? '#EEF2F7' : '#0b111e');
-    toast(next === 'light' ? '☀️ Đã chuyển sang giao diện Sáng' : '🌙 Đã chuyển sang giao diện Tối');
+    toast(
+      next === 'light' ? '☀️ Đã chuyển sang giao diện Sáng' : '🌙 Đã chuyển sang giao diện Tối',
+    );
   });
 
   // Global Search button
@@ -692,15 +707,20 @@ function boot() {
 
   if (!getSettings().saveData4G) {
     setTimeout(() => {
-      telemetry.refresh(false).finally(() => tts.warmUp());
-    }, 120);
-    setTimeout(() => feeds.refresh(false), 900);
+      telemetry.refresh(false);
+    }, 250);
+    setTimeout(() => feeds.refresh(false), 1800);
+    // Chỉ warm-up TTS khi người dùng hover/focus nút phát để tiết kiệm băng thông & socket khởi động
+    const warmOnce = () => tts.warmUp();
+    $('#tts-play')?.addEventListener('pointerenter', warmOnce, { once: true });
+    $('#tts-play')?.addEventListener('focus', warmOnce, { once: true });
   } else {
     updateSyncLED();
     toast('📶 Đang bật Tiết kiệm 4G — bấm ↻ khi muốn tải tin mới');
   }
 
   initServiceWorker();
+  document.documentElement.dataset.appReady = '1';
 }
 
 boot();
